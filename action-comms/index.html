@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1b241e" />
+    <meta
+      name="description"
+      content="Action Comms: pratique inglês com mensagens de voz curtas."
+    />
+    <title>Action Comms | Brazilian in Action</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="../" aria-label="Brazilian in Action, início">
+          <span class="brand-mark" aria-hidden="true">B</span>
+          <span class="brand-copy">
+            <strong>Action Comms</strong>
+            <span>BRAZILIAN IN ACTION</span>
+          </span>
+        </a>
+        <span class="mode-badge" id="connectionBadge" aria-label="Connecting"><span class="mode-dot"></span> CONNECTING</span>
+      </header>
+
+      <section class="radio-device" aria-label="Action Comms walkie-talkie">
+        <span class="chassis-screw screw-top-left" aria-hidden="true"></span>
+        <span class="chassis-screw screw-top-right" aria-hidden="true"></span>
+        <span class="chassis-screw screw-bottom-left" aria-hidden="true"></span>
+        <span class="chassis-screw screw-bottom-right" aria-hidden="true"></span>
+
+        <section class="profile-bar" aria-label="Seu perfil">
+          <input id="profilePhotoInput" type="file" accept="image/*" hidden />
+          <button class="profile-avatar" id="profilePhotoButton" type="button" aria-label="Escolher foto de perfil neste dispositivo">
+            <img id="profilePhoto" alt="" hidden />
+            <span id="profileInitials">ME</span>
+            <span class="avatar-edit" aria-hidden="true">+</span>
+          </button>
+          <div class="profile-details">
+            <span class="profile-name"><span id="profileLabel">YOUR CALLSIGN</span> <small id="profileScope">LOCAL PROFILE</small></span>
+            <input
+              class="status-phrase"
+              id="statusPhrase"
+              type="text"
+              maxlength="60"
+              value="Practicing pronunciation today"
+              aria-label="Sua frase curta de status em inglês"
+            />
+          </div>
+          <label class="presence-control">
+            <span class="sr-only">Alternar entre Online e Ocupado</span>
+            <input id="presenceStatus" type="checkbox" role="switch" aria-label="Status de presença" />
+            <span class="presence-switch" aria-hidden="true">
+              <span class="presence-thumb">
+                <span class="presence-led"></span>
+                <span class="presence-thumb-label"></span>
+              </span>
+            </span>
+          </label>
+        </section>
+
+        <div class="tab-bar" role="tablist" aria-label="Navegar por canais e amigos">
+          <button id="channelsTab" class="tab-button is-active" type="button" role="tab" aria-selected="true" aria-controls="contactList">Channels</button>
+          <button id="friendsTab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="contactList">Friends</button>
+          <button id="newChannelButton" class="new-channel-button" type="button" title="Novo canal" aria-label="Novo canal" hidden>
+            <i data-lucide="plus" aria-hidden="true"></i>
+            <span class="new-channel-label">Novo Canal</span>
+          </button>
+          <span class="sr-only" id="contactScope">SAMPLE DATA</span>
+        </div>
+        <label id="friendSearchWrap" class="friend-search" hidden>
+          <i data-lucide="search" aria-hidden="true"></i>
+          <input id="friendSearch" type="search" placeholder="Buscar nome ou cidade" autocomplete="off" />
+        </label>
+        <div id="contactList" class="contact-list" role="tabpanel" aria-labelledby="channelsTab"></div>
+
+        <section class="lcd-display" aria-label="Visor do rádio">
+          <div class="lcd-topline">
+            <span class="lcd-identity">
+              <span class="lcd-avatar" id="lcdAvatar" aria-hidden="true">CH</span>
+              <span class="lcd-copy">
+                <span class="lcd-channel" id="activeContact">ENGLISH PRACTICE</span>
+                <small class="lcd-location" id="activeLocation">VOICE CHANNEL</small>
+              </span>
+            </span>
+            <button id="callAlert" class="call-alert" type="button" aria-label="Call Alert">
+              <i data-lucide="bell" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="listening-indicator">
+            <span class="listening-dot"></span>
+            <span id="listeningNow">Listening now...</span>
+          </div>
+          <div class="message-player">
+            <button id="playButton" class="play-button" type="button" aria-label="Reproduzir mensagem" disabled>
+              <i data-lucide="play" aria-hidden="true"></i>
+            </button>
+            <div class="message-waveform" id="messageWaveform" aria-label="Forma de onda da última mensagem"></div>
+            <span id="playbackTime" class="playback-time mono">0:00 / 0:00</span>
+            <button id="replayButton" class="replay-button" type="button" disabled>
+              Replay (5m)
+            </button>
+          </div>
+          <p id="lastMessageText" class="message-caption">No messages yet.</p>
+          <small id="clipAge" class="clip-age">—</small>
+          <ol id="messageQueue" class="message-queue" aria-label="Mensagens não ouvidas"></ol>
+        </section>
+
+        <section class="ptt-section" aria-label="Push to talk">
+          <div class="ptt-status-row">
+            <span id="radioStatus" role="status" aria-live="polite">READY</span>
+          </div>
+          <div class="lock-row">
+            <span class="lock-line" aria-hidden="true"></span>
+            <button id="lockControl" class="lock-control" type="button" aria-label="Deslize o PTT para cima para travar o microfone">
+              <i id="lockIcon" data-lucide="lock-keyhole" aria-hidden="true"></i>
+              <span id="lockLabel">SLIDE UP TO LOCK</span>
+            </button>
+            <span class="lock-line" aria-hidden="true"></span>
+          </div>
+          <div class="ptt-control-row">
+            <div class="waveform" id="waveLeft" aria-hidden="true"></div>
+            <button
+              class="ptt-button"
+              id="pttButton"
+              type="button"
+              aria-label="Segure para gravar. Deslize para cima até o cadeado para travar."
+              aria-describedby="pttHint"
+              aria-pressed="false"
+            >
+              <svg class="countdown-ring" viewBox="0 0 220 220" aria-hidden="true">
+                <circle class="countdown-track" cx="110" cy="110" r="103"></circle>
+                <circle id="countdownRing" class="countdown-progress" cx="110" cy="110" r="103"></circle>
+              </svg>
+              <span class="ptt-center" id="pttSurface">
+                <span class="ptt-led" id="pttLed" aria-hidden="true"></span>
+                <i data-lucide="mic" aria-hidden="true"></i>
+                <strong id="pttLabel">PTT</strong>
+                <span class="ptt-countdown" id="recordingTimer">0:15</span>
+              </span>
+            </button>
+            <div class="waveform" id="waveRight" aria-hidden="true"></div>
+          </div>
+          <p class="ptt-hint" id="pttHint">Hold to talk</p>
+        </section>
+      </section>
+
+      <p class="notice" id="recordingMessage" role="status" aria-live="polite">
+        Modo local · áudio salvo neste dispositivo.
+      </p>
+      <footer class="app-footer">
+        <span>ACTION COMMS</span>
+        <span id="localExpiry">MAX 15 SEC</span>
+      </footer>
+    </main>
+    <dialog id="channelModal" class="channel-modal">
+      <form id="channelForm" class="channel-form">
+        <div class="modal-heading">
+          <span id="channelModalTitle">NEW CHANNEL</span>
+          <button id="closeChannelModal" class="modal-close" type="button" aria-label="Fechar">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <label>Nome<input id="channelNameInput" type="text" maxlength="60" required /></label>
+        <label>Slug<input id="channelSlugInput" type="text" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
+        <label>Descrição<textarea id="channelDescriptionInput" maxlength="180" rows="3"></textarea></label>
+        <p id="channelFormMessage" class="channel-form-message" role="status"></p>
+        <div class="modal-actions">
+          <button id="cancelChannelModal" type="button">Cancelar</button>
+          <button type="submit" class="save-channel-button">Salvar canal</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://unpkg.com/wavesurfer.js@7.8.16/dist/wavesurfer.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script type="module" src="./ptt-recorder.js"></script>
+  </body>
+</html>

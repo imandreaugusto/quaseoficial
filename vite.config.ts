@@ -18,6 +18,7 @@ export default defineConfig(() => {
           main: path.resolve(__dirname, 'index.html'),
           brasiliaNews: path.resolve(__dirname, 'brasilia-news.html'),
           brazilianRadio: path.resolve(__dirname, 'brazilian-radio.html'),
+          actionComms: path.resolve(__dirname, 'action-comms/index.html'),
         },
       },
     },

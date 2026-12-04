@@ -40,6 +40,7 @@ import { UserProfile, GlobalAppConfig } from '../types';
 import { ensureAdminAppsInOrder, ensureAppAfter, ensureStudentAppsInOrder } from '../lib/appMenuOrder';
 import { PlanetOrbitIcon } from './PlanetOrbitIcon';
 import { ChristianCrossIcon } from './ChristianCrossIcon';
+import { WalkieTalkieIcon } from './WalkieTalkieIcon';
 import { BrazilianLogo } from './BrazilianLogo';
 import { SocialLinksBar } from './SocialLinksBar';
 import {
@@ -125,6 +126,7 @@ const ALL_STUDENT_ITEMS = [
   { id: 'readclub', label: 'Coffee & Read', icon: Coffee },
   { id: 'braziliannews', label: 'Brazilian News', icon: Newspaper },
   { id: 'brazilianradio', label: 'Brazilian Radio', icon: PortableRadioIcon },
+  { id: 'actioncomms', label: 'Action Comms', icon: WalkieTalkieIcon },
   { id: 'flashcards', label: 'Brazilian Anki', icon: Layers },
   { id: 'holybible', label: 'Holy Bible', icon: ChristianCrossIcon },
   { id: 'brazilianhq', label: 'Brazilian HQ', icon: VenetianMask },
@@ -305,6 +307,7 @@ const ALL_ADMIN_ITEMS = [
   { id: 'readclub', label: 'Coffee & Read', icon: Coffee },
   { id: 'braziliannews', label: 'Brazilian News', icon: Newspaper },
   { id: 'brazilianradio', label: 'Brazilian Radio', icon: PortableRadioIcon },
+  { id: 'actioncomms', label: 'Action Comms', icon: WalkieTalkieIcon },
   { id: 'flashcards', label: 'Brazilian Anki', icon: Layers },
   { id: 'holybible', label: 'Holy Bible', icon: ChristianCrossIcon },
   { id: 'brazilianhq', label: 'Brazilian HQ', icon: VenetianMask },
@@ -346,8 +349,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [showInstallHelp, setShowInstallHelp] = useState(false);
   const [installError, setInstallError] = useState('');
   const [appConfig, setAppConfig] = useState<GlobalAppConfig>({
-    studentAppOrder: ['home', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'readclub', 'braziliannews', 'brazilianradio', 'flashcards', 'holybible', 'brazilianhq', 'board', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'feedback', 'settings'],
-    adminAppOrder: ['home', 'work', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'dashboard', 'admin_settings', 'feedback', 'readclub', 'braziliannews', 'brazilianradio', 'flashcards', 'holybible', 'brazilianhq', 'board', 'streamstudio', 'classroom', 'meet', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'settings'],
+    studentAppOrder: ['home', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'readclub', 'braziliannews', 'brazilianradio', 'actioncomms', 'flashcards', 'holybible', 'brazilianhq', 'board', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'feedback', 'settings'],
+    adminAppOrder: ['home', 'work', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'dashboard', 'admin_settings', 'feedback', 'readclub', 'braziliannews', 'brazilianradio', 'actioncomms', 'flashcards', 'holybible', 'brazilianhq', 'board', 'streamstudio', 'classroom', 'meet', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'settings'],
     studentGlobalEnabled: {
       actionstreet: true,
       brazilianfriends: true,
@@ -358,6 +361,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       readclub: true,
       braziliannews: true,
       brazilianradio: true,
+      actioncomms: true,
       flashcards: true,
       holybible: true,
       brazilianhq: true,
@@ -436,6 +440,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           dictionaryaction: true,
           feedback: true,
           flashcards: true,
+          actioncomms: true,
           ...parsed.studentGlobalEnabled,
           home: true,
           settings: true

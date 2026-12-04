@@ -35,6 +35,7 @@ export const ensureStudentAppsInOrder = (order: string[], appIds: string[]) =>
     flashcards: 'readclub',
     braziliannews: 'readclub',
     brazilianradio: 'braziliannews',
+    actioncomms: 'brazilianradio',
     dictionaryaction: 'tradutor',
   });
 
@@ -45,5 +46,6 @@ export const ensureAdminAppsInOrder = (order: string[], appIds: string[]) =>
     flashcards: 'readclub',
     braziliannews: 'readclub',
     brazilianradio: 'braziliannews',
+    actioncomms: 'brazilianradio',
     dictionaryaction: 'tradutor',
   });

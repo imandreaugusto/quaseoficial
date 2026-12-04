@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { UserProfile, GatewaySettings, StudentPermissions, GlobalAppConfig, ClassItem, ExpenseItem, TrialCoupon, PixPaymentRecord } from '../types';
 import { ensureAdminAppsInOrder, ensureAppAfter, ensureStudentAppsInOrder } from '../lib/appMenuOrder';
 import { ChristianCrossIcon } from './ChristianCrossIcon';
+import { WalkieTalkieIcon } from './WalkieTalkieIcon';
 import { 
   getAuthorizedCeoEmails, 
   addAuthorizedCeoEmail, 
@@ -113,6 +114,7 @@ const ALL_STUDENT_APPS = [
   { id: 'readclub', label: 'Coffee & Read', icon: Coffee, desc: 'Biblioteca imersiva e histórias com áudio' },
   { id: 'braziliannews', label: 'Brazilian News', icon: Newspaper, desc: 'Notícias em inglês e canais oficiais VOA e Bloomberg' },
   { id: 'brazilianradio', label: 'Brazilian Radio', icon: Radio, desc: 'Rádios públicas internacionais para prática de inglês' },
+  { id: 'actioncomms', label: 'Action Comms', icon: WalkieTalkieIcon, desc: 'Walkie-talkie para praticar inglês com mensagens de voz curtas' },
   { id: 'flashcards', label: 'Brazilian Anki', icon: Layers, desc: 'Flashcards de inglês com revisão espaçada e áudio nativo' },
   { id: 'holybible', label: 'Holy Bible', icon: ChristianCrossIcon, desc: 'Bíblia em inglês com páginas interativas e tradução de vocabulário' },
   { id: 'brazilianhq', label: 'Brazilian HQ', icon: VenetianMask, desc: 'Histórias em quadrinhos em PDF' },
@@ -162,6 +164,7 @@ const ALL_ADMIN_APPS = [
   { id: 'readclub', label: 'Coffee & Read', icon: Coffee, desc: 'Biblioteca completa de leitura' },
   { id: 'braziliannews', label: 'Brazilian News', icon: Newspaper, desc: 'Notícias em inglês e canais oficiais VOA e Bloomberg' },
   { id: 'brazilianradio', label: 'Brazilian Radio', icon: Radio, desc: 'Rádios públicas internacionais para prática de inglês' },
+  { id: 'actioncomms', label: 'Action Comms', icon: WalkieTalkieIcon, desc: 'Walkie-talkie para praticar inglês com mensagens de voz curtas' },
   { id: 'flashcards', label: 'Brazilian Anki', icon: Layers, desc: 'Flashcards de inglês com revisão espaçada e áudio nativo' },
   { id: 'holybible', label: 'Holy Bible', icon: ChristianCrossIcon, desc: 'Leitura interativa da King James Version' },
   { id: 'brazilianhq', label: 'Brazilian HQ', icon: VenetianMask, desc: 'Leitura de histórias em quadrinhos' },
@@ -265,8 +268,8 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
 
   // App Order and Global Availability Configuration
   const [appConfig, setAppConfig] = useState<GlobalAppConfig>({
-    studentAppOrder: ['home', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'readclub', 'braziliannews', 'flashcards', 'holybible', 'brazilianhq', 'board', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'feedback', 'settings'],
-    adminAppOrder: ['home', 'work', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'dashboard', 'admin_settings', 'feedback', 'readclub', 'braziliannews', 'flashcards', 'holybible', 'brazilianhq', 'board', 'streamstudio', 'classroom', 'meet', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'settings'],
+    studentAppOrder: ['home', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'readclub', 'braziliannews', 'brazilianradio', 'actioncomms', 'flashcards', 'holybible', 'brazilianhq', 'board', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'feedback', 'settings'],
+    adminAppOrder: ['home', 'work', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'dashboard', 'admin_settings', 'feedback', 'readclub', 'braziliannews', 'brazilianradio', 'actioncomms', 'flashcards', 'holybible', 'brazilianhq', 'board', 'streamstudio', 'classroom', 'meet', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'settings'],
     studentGlobalEnabled: {
       home: true,
       actionstreet: true,
@@ -276,6 +279,8 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
       practice: true,
       readclub: true,
       braziliannews: true,
+      actioncomms: true,
+      brazilianradio: true,
       flashcards: true,
       settings: true,
       holybible: true,
@@ -394,6 +399,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
             actionstreet: true,
             brazilianhq: true,
             brazilianspace: true,
+            actioncomms: true,
             dictionaryaction: true,
             feedback: true,
             flashcards: true,
@@ -538,6 +544,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
             brazilianfriends: true,
             braziliangames: true,
             brazilianhq: true,
+            actioncomms: true,
             dictionaryaction: true,
             feedback: true,
             flashcards: true,
@@ -1017,13 +1024,14 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   // Reset to Default Order
   const handleResetAppOrder = () => {
     const defaultConfig: GlobalAppConfig = {
-      studentAppOrder: ['home', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'readclub', 'braziliannews', 'flashcards', 'holybible', 'brazilianhq', 'board', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'feedback', 'settings'],
-      adminAppOrder: ['home', 'work', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'dashboard', 'admin_settings', 'feedback', 'readclub', 'braziliannews', 'flashcards', 'holybible', 'brazilianhq', 'board', 'streamstudio', 'classroom', 'meet', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'settings'],
+      studentAppOrder: ['home', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'readclub', 'braziliannews', 'brazilianradio', 'actioncomms', 'flashcards', 'holybible', 'brazilianhq', 'board', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'feedback', 'settings'],
+      adminAppOrder: ['home', 'work', 'actionstreet', 'brazilianfriends', 'brazilianspace', 'stories', 'practice', 'dashboard', 'admin_settings', 'feedback', 'readclub', 'braziliannews', 'brazilianradio', 'actioncomms', 'flashcards', 'holybible', 'brazilianhq', 'board', 'streamstudio', 'classroom', 'meet', 'quiz', 'braziliangames', 'biacompare', 'conversation', 'tradutor', 'dictionaryaction', 'youtube', 'studytime', 'settings'],
       studentGlobalEnabled: {
         home: true,
         actionstreet: true,
         brazilianfriends: true,
         brazilianspace: true,
+        actioncomms: true,
         flashcards: true,
         readclub: true,
         braziliannews: true,

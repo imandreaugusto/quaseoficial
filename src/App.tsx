@@ -166,6 +166,7 @@ const getRequestedStartupApp = () => {
   if (requestedApp === 'dictionaryaction') return 'dictionaryaction';
   if (requestedApp === 'braziliannews') return 'braziliannews';
   if (requestedApp === 'brazilianradio') return 'brazilianradio';
+  if (requestedApp === 'actioncomms') return 'actioncomms';
   return 'home';
 };
 
@@ -192,6 +193,7 @@ export default function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [currentApp, setCurrentApp] = useState<string>(getRequestedStartupApp);
   const [radioHasBeenOpened, setRadioHasBeenOpened] = useState(currentApp === 'brazilianradio');
+  const [actionCommsHasBeenOpened, setActionCommsHasBeenOpened] = useState(currentApp === 'actioncomms');
   const [spaceDraftSeed, setSpaceDraftSeed] = useState('');
   const [spaceFocusRequest, setSpaceFocusRequest] = useState(0);
   const [quickTradutorModalOpen, setQuickTradutorModalOpen] = useState(false);
@@ -205,6 +207,10 @@ export default function App() {
 
   useEffect(() => {
     if (currentApp === 'brazilianradio') setRadioHasBeenOpened(true);
+  }, [currentApp]);
+
+  useEffect(() => {
+    if (currentApp === 'actioncomms') setActionCommsHasBeenOpened(true);
   }, [currentApp]);
 
   // App core persistent databases
@@ -1549,6 +1555,27 @@ export default function App() {
                     left: '-10000px',
                   width: '100vw',
                   height: '100vh',
+                    opacity: 0,
+                    pointerEvents: 'none',
+                  }}
+            />
+          )}
+          {currentUser && isSubscriptionActive && !needsStudentProfile && actionCommsHasBeenOpened && (
+            <iframe
+              title="Action Comms"
+              src={`${import.meta.env.BASE_URL}action-comms/`}
+              allow="autoplay; microphone"
+              aria-hidden={currentApp !== 'actioncomms'}
+              tabIndex={currentApp === 'actioncomms' ? 0 : -1}
+              className="w-full border-0"
+              style={currentApp === 'actioncomms'
+                ? { height: 'calc(100vh - 5rem)', minHeight: '680px' }
+                : {
+                    position: 'fixed',
+                    top: 0,
+                    left: '-10000px',
+                    width: '100vw',
+                    height: '100vh',
                     opacity: 0,
                     pointerEvents: 'none',
                   }}
