@@ -51,6 +51,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { LayoutPositionProvider } from './lib/LayoutPositionContext';
 import {
   fetchAdminSubscribers,
+  fetchMyPlatformAccess,
   loadSharedContentFromSupabase,
   loadSharedContentUpdatedAtFromSupabase,
   loadStudentProgressFromSupabase,
@@ -1250,13 +1251,21 @@ export default function App() {
       }
     }
 
+    const platformAccess = await fetchMyPlatformAccess();
+    const partnerAccessFields = {
+      partner_access_active: platformAccess.partnerAccess?.active === true,
+      partner_type: platformAccess.partnerAccess?.type || null
+    };
     const subscription = await getSubscriptionStatusFromSupabase(profile.email);
     if (!subscription) {
-      return profile.auth_user_id ? { ...profile, status: 'pending', data_expiracao: null } : profile;
+      return profile.auth_user_id
+        ? { ...profile, ...partnerAccessFields, status: 'pending', data_expiracao: null }
+        : { ...profile, ...partnerAccessFields };
     }
 
     const nextUser: UserProfile = {
       ...profile,
+      ...partnerAccessFields,
       status: subscription.status,
       data_expiracao: subscription.subscription_expires_at || null,
       updated_at: new Date().toISOString()
@@ -1334,7 +1343,55 @@ export default function App() {
   const isAdmin = currentUser?.role === 'admin' && isAuthorizedCeoEmail(currentUser?.email || '');
   const effectiveIsAdmin = isAdmin && !isStudentPreviewMode;
   const isStudent = currentUser?.role === 'student' || !isAdmin;
-  const isSubscriptionActive = isAdmin || (currentUser?.status === 'active' && !isAccessExpired(currentUser));
+  const isSubscriptionActive = isAdmin || currentUser?.partner_access_active === true ||
+    (currentUser?.status === 'active' && !isAccessExpired(currentUser));
+  useEffect(() => {
+    const authUserId = currentUser?.auth_user_id;
+    if (!authUserId || isAdmin) return;
+
+    let isMounted = true;
+    let isRefreshing = false;
+    const refreshPlatformAccess = async () => {
+      if (isRefreshing) return;
+      isRefreshing = true;
+      try {
+        const access = await fetchMyPlatformAccess();
+        if (!isMounted) return;
+        setCurrentUser((previous) => {
+          if (!previous || previous.auth_user_id !== authUserId) return previous;
+          const partnerActive = access.partnerAccess?.active === true;
+          const updated: UserProfile = {
+            ...previous,
+            partner_access_active: partnerActive,
+            partner_type: access.partnerAccess?.type || null,
+            status: access.subscriptionStatus || (partnerActive ? previous.status : 'pending'),
+            data_expiracao: access.subscriptionExpiresAt || (partnerActive ? previous.data_expiracao : null),
+            updated_at: new Date().toISOString()
+          };
+          localStorage.setItem('bia_current_user', JSON.stringify(updated));
+          return updated;
+        });
+      } catch (error) {
+        console.warn('Não foi possível atualizar o acesso do parceiro.', error);
+      } finally {
+        isRefreshing = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshPlatformAccess();
+    };
+    void refreshPlatformAccess();
+    const intervalId = window.setInterval(() => void refreshPlatformAccess(), 15_000);
+    window.addEventListener('focus', refreshPlatformAccess);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      isMounted = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshPlatformAccess);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentUser?.auth_user_id, isAdmin]);
   const needsStudentProfile = Boolean(
     currentUser &&
     isSubscriptionActive &&

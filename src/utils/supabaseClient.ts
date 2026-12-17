@@ -2,7 +2,7 @@
 // Reads environment variables safely configured in the hosting environment (Netlify / Server / Vite)
 // Supports process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY and client-side fallbacks
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { UserProfile } from '../types';
+import type { PartnerType, UserProfile } from '../types';
 import { apiFetch, setApiAccessTokenProvider } from '../lib/api';
 
 export interface StudentFeedbackTriage {
@@ -154,6 +154,84 @@ export const registerAuthenticatedProfile = async (
 };
 
 export const registerGoogleProfile = registerAuthenticatedProfile;
+
+export interface PartnerAccessRecord {
+  email: string;
+  partner_type: PartnerType;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlatformAccessStatus {
+  partnerAccess: { active: boolean; type: PartnerType | null } | null;
+  subscriptionStatus: UserProfile['status'] | null;
+  subscriptionExpiresAt: string | null;
+  platformAccessActive: boolean;
+}
+
+export const fetchMyPlatformAccess = async (): Promise<PlatformAccessStatus> => {
+  const accessToken = await getAuthenticatedAccessToken();
+  const response = await apiFetch('/api/auth/access', {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Não foi possível verificar seu acesso à plataforma.');
+  if (typeof result.platformAccessActive !== 'boolean') {
+    throw new Error('O servidor retornou um status de acesso inválido.');
+  }
+  return result as PlatformAccessStatus;
+};
+
+export const fetchAdminPartnerAccess = async (): Promise<PartnerAccessRecord[]> => {
+  const accessToken = await getAuthenticatedAccessToken();
+  const response = await apiFetch('/api/admin/partner-access', {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Não foi possível carregar os professores e alunos.');
+  if (!Array.isArray(result.partners)) {
+    throw new Error('O servidor retornou uma lista de parceiros inválida.');
+  }
+  return result.partners as PartnerAccessRecord[];
+};
+
+export const saveAdminPartnerAccess = async (email: string, partnerType: PartnerType) => {
+  const accessToken = await getAuthenticatedAccessToken();
+  const response = await apiFetch('/api/admin/partner-access', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`
+    },
+    body: JSON.stringify({ email, partner_type: partnerType })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.partner) {
+    throw new Error(result.error || 'Não foi possível liberar o acesso deste parceiro.');
+  }
+  return result.partner as PartnerAccessRecord;
+};
+
+export const updateAdminPartnerAccess = async (
+  email: string,
+  update: { enabled: boolean } | { partner_type: PartnerType }
+) => {
+  const accessToken = await getAuthenticatedAccessToken();
+  const response = await apiFetch(`/api/admin/partner-access/${encodeURIComponent(email)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`
+    },
+    body: JSON.stringify(update)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.partner) {
+    throw new Error(result.error || 'Não foi possível atualizar o acesso deste parceiro.');
+  }
+  return result.partner as PartnerAccessRecord;
+};
 
 export const saveStudentOnboardingProfile = async (profile: {
   firstName: string;

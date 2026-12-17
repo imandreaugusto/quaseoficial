@@ -119,6 +119,7 @@ export interface VocabularyItem {
 
 export type UserRole = 'student' | 'admin';
 export type SubscriptionStatus = 'pending' | 'active' | 'expired' | 'trial';
+export type PartnerType = 'teacher' | 'student';
 
 export interface StudentPermissions {
   friends: boolean;
@@ -198,6 +199,8 @@ export interface UserProfile {
   role: UserRole;
   status: SubscriptionStatus;
   data_expiracao?: string | null;
+  partner_access_active?: boolean;
+  partner_type?: PartnerType | null;
   email_verified?: boolean;
   ip_country?: string;
   ip_region?: string;

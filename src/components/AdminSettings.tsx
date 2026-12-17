@@ -81,6 +81,7 @@ import { getEffectiveSubscriptionStatus, isActiveSubscription } from '../lib/sub
 import { CeoOverview } from './ceo/CeoOverview';
 import { CeoLocation } from './ceo/CeoLocation';
 import { CeoUpdatesEditor } from './ceo/CeoUpdatesEditor';
+import { AdminPartnerAccess } from './AdminPartnerAccess';
 import { getCountryName } from '../utils/countries';
 import {
   createTrialCoupon,
@@ -197,7 +198,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   onRefreshUsers,
   currentUser
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'updates' | 'location' | 'students' | 'apps_order' | 'revenue' | 'gateway' | 'promotions' | 'pix_approvals' | 'ceo_security' | 'friends_cleanup'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'updates' | 'location' | 'students' | 'partners' | 'apps_order' | 'revenue' | 'gateway' | 'promotions' | 'pix_approvals' | 'ceo_security' | 'friends_cleanup'>('overview');
   const sidebarRef = useRef<HTMLElement | null>(null);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoadingSubscribers, setIsLoadingSubscribers] = useState(false);
@@ -1218,6 +1219,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
   const mainNav: Array<{ id: typeof activeTab; label: string; icon: React.ElementType; badge?: number }> = [
     { id: 'overview', label: 'Visão Geral', icon: LayoutDashboard },
     { id: 'students', label: 'Assinantes', icon: Users, badge: subscriberUsers.length },
+    ...(isMainCeo ? [{ id: 'partners' as const, label: 'Professores e Alunos', icon: GraduationCap }] : []),
     { id: 'revenue', label: 'Financeiro', icon: DollarSign },
     { id: 'promotions', label: 'Cupons', icon: Ticket },
     { id: 'pix_approvals', label: 'Pagamentos', icon: CreditCard, badge: pendingPixCount },
@@ -1351,6 +1353,8 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
       {activeTab === 'location' && <CeoLocation users={users} />}
 
       {activeTab === 'updates' && <CeoUpdatesEditor />}
+
+      {activeTab === 'partners' && isMainCeo && <AdminPartnerAccess />}
 
       {/* TAB 1: GERENCIAMENTO DE ALUNOS & TELEMETRIA & ACCORDIONS */}
       {activeTab === 'students' && (

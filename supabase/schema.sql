@@ -179,6 +179,14 @@ create table if not exists bia_trial_coupons (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.bia_partner_access (
+  email text primary key,
+  partner_type text not null check (partner_type in ('teacher', 'student')),
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists idx_shared_content_updated_at on bia_shared_content (updated_at desc);
 create index if not exists idx_student_progress_updated_at on bia_student_progress (updated_at desc);
 create index if not exists idx_bia_student_feedback_created_at on bia_student_feedback (created_at desc);
@@ -202,6 +210,9 @@ alter table bia_ceo_friend_messages enable row level security;
 alter table bia_student_feedback enable row level security;
 alter table bia_trial_coupons enable row level security;
 alter table bia_payment_intents enable row level security;
+alter table public.bia_partner_access enable row level security;
+revoke all on public.bia_partner_access from anon, authenticated;
+grant all on public.bia_partner_access to service_role;
 
 create or replace function public.has_active_bia_subscription()
 returns boolean
@@ -218,6 +229,12 @@ as $$
         and lower(subscription.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
         and subscription.status = 'active'
         and subscription.subscription_expires_at > now()
+    )
+    or exists (
+      select 1
+      from public.bia_partner_access partner
+      where lower(partner.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+        and partner.enabled = true
     );
 $$;
 revoke all on function public.has_active_bia_subscription() from public, anon;

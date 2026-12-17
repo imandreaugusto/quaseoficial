@@ -179,6 +179,9 @@ export const Home: React.FC<HomeProps> = ({
     : currentTime.getHours() < 18
     ? `Good afternoon, ${greetingName}`
     : `Good evening, ${greetingName}`;
+  const partnerLabel = currentUser?.partner_access_active
+    ? currentUser.partner_type === 'teacher' ? 'Professor parceiro' : 'Aluno parceiro'
+    : null;
 
   const renderSubscriberCount = () => {
     if (!isCeo || showWorkspace) return null;
@@ -216,6 +219,7 @@ export const Home: React.FC<HomeProps> = ({
             <Clock clock24h={clock24h} align="left" />
             {renderSubscriberCount()}
             <span className="text-xl sm:text-2xl font-semibold tracking-tight text-white text-right">{greeting}</span>
+            {partnerLabel && <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80 text-right">{partnerLabel}</span>}
             <NewUpdatesBadge currentUser={currentUser} />
           </div>
         </div>
@@ -235,6 +239,7 @@ export const Home: React.FC<HomeProps> = ({
       <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-10 box-border min-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain flex flex-col justify-between z-10 select-none">
         <div className="absolute top-4 right-5 sm:right-12 lg:right-28 z-10 flex flex-col gap-2 items-end">
           <span className="text-xl sm:text-2xl font-semibold tracking-tight text-white">{greeting}</span>
+          {partnerLabel && <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">{partnerLabel}</span>}
           <Clock clock24h={clock24h} align="left" />
           {renderSubscriberCount()}
         </div>

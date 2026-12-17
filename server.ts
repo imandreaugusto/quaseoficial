@@ -24,7 +24,7 @@ import {
   verifyWebhookSecret
 } from './src/lib/paymentSecurity';
 import { getAdminSubscriptionStatus } from './src/lib/subscriptionStatus';
-import { CEO_EMAIL } from './src/utils/security';
+import { CEO_EMAIL, isValidEmailFormat } from './src/utils/security';
 import { selectDailyAnkiReminderMessage } from './src/lib/dailyAnkiReminderMessages';
 
 // Load environment variables
@@ -178,6 +178,39 @@ async function startServer() {
     headers.set('Authorization', `Bearer ${serviceRoleKey}`);
     if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     return fetch(`${url}/rest/v1/${resource}`, { ...init, headers });
+  };
+
+  const getPartnerAccessByEmail = async (email: string) => {
+    const response = await supabaseServiceRequest(
+      `bia_partner_access?email=eq.${encodeURIComponent(normalizeEmail(email))}&select=email,partner_type,enabled,created_at,updated_at&limit=1`
+    );
+    if (!response.ok) {
+      throw new Error(`Partner access lookup failed (${response.status}): ${await response.text()}`);
+    }
+    const records = await response.json() as Record<string, unknown>[];
+    return records[0] || null;
+  };
+  const isPartnerAccessTableError = (error: unknown) =>
+    error instanceof Error && error.message.includes('bia_partner_access');
+
+  const getPartnerAccessWhenConfigured = async (email: string) => {
+    try {
+      return await getPartnerAccessByEmail(email);
+    } catch (error) {
+      if (isPartnerAccessTableError(error)) return null;
+      throw error;
+    }
+  };
+
+  const withPartnerAccess = async <T extends Record<string, unknown>>(profile: T, email: string) => {
+    const partner = await getPartnerAccessWhenConfigured(email);
+    return {
+      ...profile,
+      partner_access_active: partner?.enabled === true,
+      partner_type: partner?.partner_type === 'teacher' || partner?.partner_type === 'student'
+        ? partner.partner_type
+        : null
+    };
   };
 
   const registerAuthenticatedProfileDirectly = async (profileData: {
@@ -417,7 +450,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     }
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
@@ -447,6 +480,7 @@ async function startServer() {
   const isSubscriptionBootstrapRoute = (request: express.Request) => {
     const route = `${request.baseUrl}${request.path}`;
     if (request.method === 'GET' && ['/api/health', '/api/public-config'].includes(route)) return true;
+    if (request.method === 'GET' && route === '/api/auth/access') return true;
     if (request.method === 'GET' && route.startsWith('/api/trial-coupons/')) return true;
     if (request.method === 'POST' && [
       '/api/auth/profile',
@@ -485,6 +519,9 @@ async function startServer() {
       ) {
         return res.status(403).json({ error: 'O perfil desta conta não está autorizado.' });
       }
+
+      const partner = await getPartnerAccessWhenConfigured(email);
+      if (partner?.enabled === true) return next();
 
       const subscriptionResponse = await supabaseServiceRequest(
         `bia_subscription_profiles?user_id=eq.${encodeURIComponent(authUser.id)}&email=eq.${encodeURIComponent(email)}&select=status,subscription_expires_at&limit=1`
@@ -1084,22 +1121,82 @@ async function startServer() {
           ipRegion: locationConsent && typeof req.body?.ip_region === 'string' ? req.body.ip_region : null,
           ipCity: locationConsent && typeof req.body?.ip_city === 'string' ? req.body.ip_city : null
         });
-        return res.status(200).json({ profile });
+        return res.status(200).json({ profile: await withPartnerAccess(profile, email) });
       }
 
       const result = await profileResponse.json() as Record<string, unknown>[];
       const profile = Array.isArray(result) ? result[0] : result;
       if (!profile) return res.status(502).json({ error: 'Supabase não retornou o perfil criado.' });
-      return res.status(200).json({ profile });
+      return res.status(200).json({ profile: await withPartnerAccess(profile, email) });
     } catch (error: any) {
       console.error('Authenticated profile registration failed:', error.message);
       return res.status(502).json({
-        error: 'Sua conta Google foi autenticada, mas não foi possível salvar o perfil agora. Tente novamente; você não precisa criar outra conta.'
+        error: isPartnerAccessTableError(error)
+          ? 'O controle de parceiros ainda não foi configurado. Aplique supabase/partner_access.sql no projeto Supabase e tente novamente.'
+          : 'Sua conta Google foi autenticada, mas não foi possível salvar o perfil agora. Tente novamente; você não precisa criar outra conta.'
       });
     }
   };
   app.post('/api/auth/profile', registerAuthenticatedProfile);
   app.post('/api/auth/google/profile', registerAuthenticatedProfile);
+
+  app.get('/api/auth/access', async (req, res) => {
+    try {
+      const authUser = await getSupabaseUserFromRequest(req);
+      const email = normalizeEmail(authUser?.email);
+      if (!authUser?.id || !email || !authUser.email_confirmed_at) {
+        return res.status(401).json({ error: 'Entre com uma conta Google verificada para consultar o acesso.' });
+      }
+      if (isRateLimited(`partner-access-check:${authUser.id}`, 120, 60_000)) {
+        return res.status(429).json({ error: 'Muitas consultas de acesso. Aguarde alguns segundos.' });
+      }
+
+      const profile = await getAuthenticatedProfileByAuthId(authUser.id);
+      if (!profile || normalizeEmail(String(profile.email || '')) !== email || profile.role === 'admin') {
+        return res.status(403).json({ error: 'O perfil desta conta não está autorizado.' });
+      }
+
+      const [partner, subscriptionResponse] = await Promise.all([
+        getPartnerAccessWhenConfigured(email),
+        supabaseServiceRequest(
+          `bia_subscription_profiles?user_id=eq.${encodeURIComponent(authUser.id)}&email=eq.${encodeURIComponent(email)}&select=status,subscription_expires_at&limit=1`
+        )
+      ]);
+      if (!subscriptionResponse.ok) {
+        throw new Error(`Platform subscription lookup failed (${subscriptionResponse.status}): ${await subscriptionResponse.text()}`);
+      }
+      const subscriptions = await subscriptionResponse.json() as {
+        status: string;
+        subscription_expires_at: string | null;
+      }[];
+      const subscription = subscriptions[0] || null;
+      const partnerActive = partner?.enabled === true;
+
+      return res.json({
+        partnerAccess: partner
+          ? {
+              active: partnerActive,
+              type: partner.partner_type === 'teacher' || partner.partner_type === 'student'
+                ? partner.partner_type
+                : null
+            }
+          : null,
+        subscriptionStatus: subscription?.status || null,
+        subscriptionExpiresAt: subscription?.subscription_expires_at || null,
+        platformAccessActive: partnerActive || hasActiveSubscription(
+          subscription?.status,
+          subscription?.subscription_expires_at
+        )
+      });
+    } catch (error: any) {
+      console.error('Platform access status lookup failed:', error?.message || error);
+      return res.status(503).json({
+        error: isPartnerAccessTableError(error)
+          ? 'O controle de parceiros ainda não foi configurado. Aplique supabase/partner_access.sql no projeto Supabase.'
+          : 'Não foi possível verificar a autorização agora. Tente novamente.'
+      });
+    }
+  });
 
   app.post('/api/auth/profile/details', async (req, res) => {
     try {
@@ -1224,6 +1321,100 @@ async function startServer() {
     if (!authUser?.id || !authUser.email_confirmed_at || normalizeEmail(authUser.email) !== CEO_EMAIL) return null;
     return authUser;
   };
+
+  app.get('/api/admin/partner-access', async (req, res) => {
+    try {
+      const authUser = await getVerifiedCeo(req);
+      if (!authUser) return res.status(403).json({ error: 'Somente a conta CEO pode gerenciar os parceiros.' });
+      const response = await supabaseServiceRequest(
+        'bia_partner_access?select=email,partner_type,enabled,created_at,updated_at&order=created_at.desc'
+      );
+      if (!response.ok) {
+        throw new Error(`Partner access list failed (${response.status}): ${await response.text()}`);
+      }
+      return res.json({ partners: await response.json() });
+    } catch (error: any) {
+      console.error('Admin partner access list failed:', error?.message || error);
+      return res.status(502).json({
+        error: isPartnerAccessTableError(error)
+          ? 'A tabela bia_partner_access ainda não existe. Aplique supabase/partner_access.sql no projeto Supabase.'
+          : 'Não foi possível carregar os professores e alunos.'
+      });
+    }
+  });
+
+  app.post('/api/admin/partner-access', async (req, res) => {
+    try {
+      const authUser = await getVerifiedCeo(req);
+      if (!authUser) return res.status(403).json({ error: 'Somente a conta CEO pode gerenciar os parceiros.' });
+      const email = normalizeEmail(req.body?.email);
+      const partnerType = req.body?.partner_type;
+      if (!isValidEmailFormat(email)) return res.status(400).json({ error: 'Informe um e-mail válido.' });
+      if (partnerType !== 'teacher' && partnerType !== 'student') {
+        return res.status(400).json({ error: 'Escolha se o parceiro é professor ou aluno.' });
+      }
+      if (email === CEO_EMAIL) return res.status(400).json({ error: 'A conta CEO não pode ser cadastrada como parceira.' });
+
+      const response = await supabaseServiceRequest(
+        'bia_partner_access?on_conflict=email',
+        {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify({
+            email,
+            partner_type: partnerType,
+            enabled: true,
+            updated_at: new Date().toISOString()
+          })
+        }
+      );
+      if (!response.ok) {
+        throw new Error(`Partner access save failed (${response.status}): ${await response.text()}`);
+      }
+      const partners = await response.json() as Record<string, unknown>[];
+      if (!partners[0]) return res.status(502).json({ error: 'O Supabase não retornou o parceiro salvo.' });
+      return res.json({ partner: partners[0] });
+    } catch (error: any) {
+      console.error('Admin partner access save failed:', error?.message || error);
+      return res.status(502).json({ error: 'Não foi possível salvar o acesso deste parceiro.' });
+    }
+  });
+
+  app.patch('/api/admin/partner-access/:email', async (req, res) => {
+    try {
+      const authUser = await getVerifiedCeo(req);
+      if (!authUser) return res.status(403).json({ error: 'Somente a conta CEO pode gerenciar os parceiros.' });
+      const email = normalizeEmail(req.params.email);
+      if (!isValidEmailFormat(email)) return res.status(400).json({ error: 'E-mail inválido.' });
+
+      const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof req.body?.enabled === 'boolean') changes.enabled = req.body.enabled;
+      if (req.body?.partner_type === 'teacher' || req.body?.partner_type === 'student') {
+        changes.partner_type = req.body.partner_type;
+      }
+      if (Object.keys(changes).length === 1) {
+        return res.status(400).json({ error: 'Informe um novo status ou tipo de parceiro.' });
+      }
+
+      const response = await supabaseServiceRequest(
+        `bia_partner_access?email=eq.${encodeURIComponent(email)}`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(changes)
+        }
+      );
+      if (!response.ok) {
+        throw new Error(`Partner access update failed (${response.status}): ${await response.text()}`);
+      }
+      const partners = await response.json() as Record<string, unknown>[];
+      if (!partners[0]) return res.status(404).json({ error: 'Este e-mail não está cadastrado como parceiro.' });
+      return res.json({ partner: partners[0] });
+    } catch (error: any) {
+      console.error('Admin partner access update failed:', error?.message || error);
+      return res.status(502).json({ error: 'Não foi possível atualizar o acesso deste parceiro.' });
+    }
+  });
 
   app.get('/api/admin/subscribers', async (req, res) => {
     try {
