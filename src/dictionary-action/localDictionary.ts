@@ -6,6 +6,7 @@ export interface LocalDictionaryEntry {
   partOfSpeech: string;
   ipa?: string;
   examples: DictionaryExample[];
+  source?: 'open';
 }
 
 export type DictionarySearchDirection = 'en-pt' | 'pt-en';
@@ -131,7 +132,7 @@ const words: LocalDictionaryEntry[] = [
 
 export const localDictionary = words;
 
-const normalize = (value: string) => value
+export const normalizeDictionaryTerm = (value: string) => value
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .toLocaleLowerCase('en-US')
@@ -140,9 +141,9 @@ const normalize = (value: string) => value
   .trim();
 
 const aliasesFor = (entry: LocalDictionaryEntry) => [
-  { value: normalize(entry.word), direction: 'en-pt' as const },
+  { value: normalizeDictionaryTerm(entry.word), direction: 'en-pt' as const },
   ...entry.translations.map((translation) => ({
-    value: normalize(translation),
+    value: normalizeDictionaryTerm(translation),
     direction: 'pt-en' as const,
   })),
 ];
@@ -168,7 +169,7 @@ const levenshteinDistance = (left: string, right: string) => {
 };
 
 export const searchLocalDictionary = (term: string): LocalDictionaryMatch[] => {
-  const query = normalize(term);
+  const query = normalizeDictionaryTerm(term);
   if (query.length < 2 || query.length > 40) return [];
 
   const exactMatches = words.flatMap((entry) => {
@@ -204,8 +205,8 @@ export const searchLocalDictionary = (term: string): LocalDictionaryMatch[] => {
 };
 
 export const getLocalDictionaryEntry = (word: string) => {
-  const normalized = normalize(word);
-  return words.find((entry) => normalize(entry.word) === normalized);
+  const normalized = normalizeDictionaryTerm(word);
+  return words.find((entry) => normalizeDictionaryTerm(entry.word) === normalized);
 };
 
 export const getDailyDictionaryWord = (dateKey: string, preferredWords: string[] = []) => {

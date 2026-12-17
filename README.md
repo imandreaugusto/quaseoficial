@@ -10,6 +10,18 @@ Aplicativo React + Vite + TypeScript com API Node/Express, publicado no Render. 
 
 O Jev da TypeSafe e usado no Brazilian Space para avaliar publicacoes e respostas, e pode ser solicitado pelo CEO no painel de Feedback para sugerir assunto e prioridade. A triagem do feedback e opcional, nao bloqueia envios e requer `TYPESAFE_API_KEY` no servidor. Os lembretes diarios do Brazilian Anki usam uma rotacao local de mensagens pre-escritas, sem depender de IA.
 
+## Dictionary Action
+
+As traducoes incluem dados adaptados do Wikcionário e Wiktionary via Kaikki.org, e do [Vocabulary Dataset v0.1.0](https://github.com/pedro-fs-garcia/vocabulary-dataset/releases/tag/v0.1.0), sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Veja as [atribuicoes e licencas das fontes](https://github.com/pedro-fs-garcia/vocabulary-dataset/blob/v0.1.0/ATTRIBUTION.md). Os dados foram filtrados para pares ingles-portugues, normalizados e divididos por letra; nao incluem os dados de frequencia ou frases do Vocabulary Dataset. O usuario recebe arquivos estaticos do proprio site, sem consulta ao banco e sem tokens de IA. Os arquivos sao carregados sob demanda; uma primeira busca exige acesso ao site, e o acesso offline nao e garantido.
+
+O cartao pode apresentar uma definicao em portugues da traducao, extraida do Wikcionário. E escolhida a primeira definicao disponivel, priorizando substantivos, depois verbos, adjetivos e adverbios, e a classe selecionada e exibida. Ela descreve a palavra portuguesa e nao necessariamente o sentido pretendido do termo ingles; quando a fonte nao traz definicao, o cartao nao a inventa.
+
+Para recriar os arquivos estaticos, baixe os dumps pt e en indicados no [pinned-dump.toml](https://github.com/pedro-fs-garcia/vocabulary-dataset/blob/v0.1.0/pinned-dump.toml), extraia `en/sense-translations.json` do arquivo `vocabulary-dataset-0.1.0-en.zip` da mesma release e execute `node scripts/process-kaikki.js <pt.jsonl.gz> <en.jsonl.gz> <sense-translations.json>`. Para atualizar apenas as definicoes a partir dos indices ja existentes, execute `node scripts/process-kaikki.js --definitions-only <pt.jsonl.gz>`. O script verifica os hashes dos dados antes de gerar os arquivos.
+
+As classes gramaticais, formas e transcricoes americanas identificadas na fonte tambem sao servidas localmente; sua disponibilidade varia por palavra. Para recriar esses dados apos os indices de traducao, execute `node scripts/process-dictionary-usage.js <en.jsonl.gz>`.
+
+Um botao opcional consulta a [Free Dictionary API](https://dictionaryapi.dev/) para definicoes e audio. Ele envia a palavra selecionada ao servico externo somente quando acionado; o resultado e armazenado no navegador para ate 100 palavras. A disponibilidade do servico, as licencas individuais e o consumo de banda estao sujeitos aos respectivos provedores.
+
 ## Publicacao automatica
 
 - Cada push em `main` executa `.github/workflows/deploy-pages.yml` para validar TypeScript, testes e build; esse workflow nao publica no GitHub Pages.

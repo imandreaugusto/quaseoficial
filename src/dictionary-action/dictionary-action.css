@@ -27,6 +27,89 @@
   font: inherit;
 }
 
+.da-external-result h2 {
+  margin: 0 0 12px;
+}
+
+.da-external-entry,
+.da-external-meaning {
+  margin-top: 20px;
+}
+
+.da-external-meaning h4 {
+  color: #b6e0d9;
+}
+
+.da-external-meaning li {
+  margin: 10px 0;
+  line-height: 1.6;
+}
+
+.da-external-credit a,
+.da-footer a {
+  color: #b6e0d9;
+}
+
+.da-portuguese-definition {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid rgba(182, 224, 217, 0.13);
+  border-radius: 14px;
+  background: rgba(182, 224, 217, 0.04);
+}
+
+.da-portuguese-definition h3 {
+  margin: 0 0 8px;
+}
+
+.da-portuguese-definition p {
+  margin: 0;
+  line-height: 1.65;
+}
+
+.da-portuguese-definition a {
+  display: inline-block;
+  margin-top: 10px;
+  color: #b6e0d9;
+  font-size: 0.75rem;
+}
+
+.da-word-usages {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--da-line);
+}
+
+.da-word-usages h3,
+.da-word-usages h4 {
+  margin: 0 0 8px;
+}
+
+.da-word-usages__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.da-word-usages__item {
+  padding: 16px;
+  border: 1px solid rgba(182, 224, 217, 0.13);
+  border-radius: 14px;
+  background: rgba(182, 224, 217, 0.04);
+}
+
+.da-word-usages__item p {
+  margin: 7px 0 0;
+  line-height: 1.55;
+}
+
+.da-word-usages > a {
+  display: inline-block;
+  margin-top: 12px;
+  color: #b6e0d9;
+  font-size: 0.75rem;
+}
+
 .da-ambient {
   position: absolute;
   z-index: -1;

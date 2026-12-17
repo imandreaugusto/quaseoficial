@@ -17,9 +17,13 @@ import {
   X,
 } from 'lucide-react';
 import { scenarioFilters } from './data';
+import ExternalDictionaryDetails from './ExternalDictionaryDetails';
+import PortugueseDefinitionCard from './PortugueseDefinitionCard';
+import DictionaryUsageCard from './DictionaryUsageCard';
 import {
   getDailyDictionaryOptions,
   getDailyDictionaryWord,
+  normalizeDictionaryTerm,
   type LocalDictionaryEntry,
 } from './localDictionary';
 import {
@@ -121,11 +125,12 @@ export default function DictionaryAction() {
   const [userId, setUserId] = useState('guest');
   const [studentName, setStudentName] = useState('Aluno');
   const [query, setQuery] = useState('');
+  const [searchedTerm, setSearchedTerm] = useState('');
   const [entry, setEntry] = useState<CulturalEntry | null>(null);
   const [localEntry, setLocalEntry] = useState<LocalDictionaryEntry | null>(null);
   const [direction, setDirection] = useState<'en-pt' | 'pt-en' | null>(null);
   const [alternatives, setAlternatives] = useState<LocalDictionaryEntry[]>([]);
-  const [searchSuggestions, setSearchSuggestions] = useState<ReturnType<typeof lookupDictionary>['suggestions']>([]);
+  const [searchSuggestions, setSearchSuggestions] = useState<Awaited<ReturnType<typeof lookupDictionary>>['suggestions']>([]);
   const [collocations, setCollocations] = useState<string[]>([]);
   const [notices, setNotices] = useState<string[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -168,6 +173,9 @@ export default function DictionaryAction() {
   );
   const favoriteKey = entry?.word_key ?? localEntry?.word ?? '';
   const isFavorite = Boolean(favoriteKey && favorites.includes(favoriteKey));
+  const definitionWord = localEntry && direction === 'pt-en'
+    ? localEntry.translations.find((translation) => normalizeDictionaryTerm(translation) === normalizeDictionaryTerm(searchedTerm)) ?? localEntry.translations[0]
+    : localEntry?.translations[0];
 
   const selectedScenario = scenarioFilters.find((item) => item.value === activeScenario);
   const suggestionWord = selectedScenario?.suggestion || 'close';
@@ -293,9 +301,14 @@ export default function DictionaryAction() {
     setNotices([]);
     setSelection(null);
     setShowComparison(false);
+    setEntry(null);
+    setLocalEntry(null);
+    setAlternatives([]);
+    setSearchSuggestions([]);
     try {
       const result = await lookupDictionary(normalized);
       if (requestId !== searchSequence.current) return;
+      setSearchedTerm(normalized);
       setEntry(result.entry);
       setLocalEntry(result.localEntry);
       setDirection(result.direction);
@@ -618,7 +631,7 @@ export default function DictionaryAction() {
               <div>
                 <p className="da-eyebrow">TRADUÇÃO LOCAL · {direction === 'pt-en' ? 'PORTUGUÊS → INGLÊS' : 'INGLÊS → PORTUGUÊS'}</p>
                 <div className="da-word-line"><h2>{localEntry.word}</h2><span className="da-ipa">{localEntry.ipa}</span></div>
-                <span className="da-result__meta">{localEntry.partOfSpeech} <span className="da-dot" /> Disponível sem conexão</span>
+                <span className="da-result__meta">{localEntry.partOfSpeech} <span className="da-dot" /> {localEntry.source === 'open' ? 'Dicionário aberto' : 'Disponível sem conexão'}</span>
               </div>
               <div className="da-local-result__actions">
                 <button className={`da-icon-button ${isFavorite ? 'is-favorite' : ''}`} type="button" onClick={() => toggleFavorite(localEntry.word)} aria-label={isFavorite ? 'Remover dos favoritos' : 'Salvar nos favoritos'} aria-pressed={isFavorite}><Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} /></button>
@@ -632,6 +645,8 @@ export default function DictionaryAction() {
                   <button type="button" className="da-pill" key={translation} onClick={() => void searchWord(direction === 'pt-en' ? translation : localEntry.translations[0])}>{translation}</button>
                 ))}
               </div>
+              {localEntry.source === 'open' && <p className="da-muted">As traduções podem variar conforme o contexto.</p>}
+              {definitionWord && <PortugueseDefinitionCard word={definitionWord} />}
             </section>
             {localEntry.examples.length > 0 && (
               <section className="da-local-result__meaning">
@@ -651,6 +666,7 @@ export default function DictionaryAction() {
                 </div>
               </section>
             )}
+            <DictionaryUsageCard word={localEntry.word} />
           </article>
         </section>
       )}
@@ -676,6 +692,7 @@ export default function DictionaryAction() {
               <section className="da-local-result__meaning da-local-result__meaning--curated">
                 <h3>Traduções possíveis</h3>
                 <div className="da-local-result__translations">{localEntry.translations.map((translation) => <span className="da-pill" key={translation}>{translation}</span>)}</div>
+                {definitionWord && <PortugueseDefinitionCard word={definitionWord} />}
               </section>
             )}
             {alternatives.length > 0 && (
@@ -688,6 +705,7 @@ export default function DictionaryAction() {
             {notices.length > 0 && (
               <div className="da-notices" role="status">{notices.map((notice) => <p key={notice}>{notice}</p>)}</div>
             )}
+            {localEntry && <DictionaryUsageCard word={localEntry.word} />}
 
             <div className="da-result-grid">
               <section className="da-section da-section--roles">
@@ -796,6 +814,10 @@ export default function DictionaryAction() {
         </section>
       )}
 
+      {localEntry && (
+        <ExternalDictionaryDetails key={localEntry.word} word={localEntry.word} speak={() => speak(localEntry.word, 1, 'external-word')} />
+      )}
+
       {selection && (
         <div className="da-highlight-menu" style={{ left: selection.x, top: selection.y }} role="toolbar" aria-label="Opções de grifo">
           <span>Grifar</span>
@@ -896,7 +918,7 @@ export default function DictionaryAction() {
       )}
 
       {feedback && <div className="da-toast" role="status"><Check size={16} />{feedback}</div>}
-      <footer className="da-footer"><span>DICTIONARY ACTION</span><span>Feito para aprender inglês em contexto</span><a href="/" aria-label="Voltar ao Brazilian in Action"><ArrowLeft size={14} /> Brazilian in Action</a></footer>
+      <footer className="da-footer"><span>DICTIONARY ACTION</span><span>Dados adaptados de <a href="https://pt.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wikcionário</a>, <a href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a>, <a href="https://kaikki.org/dictionary/" target="_blank" rel="noopener noreferrer">Kaikki.org</a> e <a href="https://github.com/pedro-fs-garcia/vocabulary-dataset/blob/v0.1.0/ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Vocabulary Dataset</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></span><a href="/" aria-label="Voltar ao Brazilian in Action"><ArrowLeft size={14} /> Brazilian in Action</a></footer>
     </main>
   );
 }

@@ -23,6 +23,7 @@ export const mockCulturalDictionary: CulturalEntry[] = [
     grammatical_roles: [
       { label: 'Verbo', meaning: 'fechar ou encerrar', ipa: '/kloʊz/', pronunciationTip: 'No verbo, o s ganha som de z: /z/.' },
       { label: 'Adjetivo', meaning: 'perto, próximo ou íntimo', ipa: '/kloʊs/', pronunciationTip: 'No adjetivo, o s mantém o som de /s/.' },
+      { label: 'Advérbio', meaning: 'perto ou de perto', ipa: '/kloʊs/', pronunciationTip: 'Como advérbio, o som final também é /s/.' },
     ],
     phonetic_tips: 'A grafia é igual, mas o som final muda com a classe e o sentido: close /kloʊz/ = fechar; close /kloʊs/ = perto. Ouça o áudio antes de repetir.',
     connected_speech: {
@@ -41,6 +42,7 @@ export const mockCulturalDictionary: CulturalEntry[] = [
     examples_json: [
       { sentence: 'Could you close the tab before we start?', translation: 'Você pode fechar a aba antes de começarmos?' },
       { sentence: 'The hotel is close to the station.', translation: 'O hotel fica perto da estação.' },
+      { sentence: 'Come close so you can hear me.', translation: 'Chegue perto para poder me ouvir.' },
     ],
   },
   {
