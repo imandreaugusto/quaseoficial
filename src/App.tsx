@@ -203,6 +203,10 @@ export default function App() {
   const [newActiveSubscriberCount, setNewActiveSubscriberCount] = useState(0);
   const [subscriberCountUnavailable, setSubscriberCountUnavailable] = useState(false);
 
+  useEffect(() => {
+    if (currentApp === 'braziliannews') window.scrollTo(0, 0);
+  }, [currentApp]);
+
   // Background Slideshow state
   const [bgPaused, setBgPaused] = useState(false);
 
@@ -1594,7 +1598,11 @@ export default function App() {
 
         {/* Main View Port Routing */}
         <main className={`relative z-10 ${currentUser ? 'pt-18 sm:pt-20' : 'pt-24 pb-8'} ${
-          currentUser && isStudent && !isSubscriptionActive ? 'pb-0' : currentUser ? 'pb-12' : ''
+          currentApp === 'actioncomms' || (currentUser && isStudent && !isSubscriptionActive)
+            ? 'pb-0'
+            : currentUser
+              ? 'pb-12'
+              : ''
         } ${lockHomeScroll ? 'h-screen box-border overflow-hidden overscroll-none' : 'min-h-[90vh]'}`}>
           {currentUser && isSubscriptionActive && !needsStudentProfile && radioHasBeenOpened && (
             <iframe
@@ -1626,7 +1634,7 @@ export default function App() {
               tabIndex={currentApp === 'actioncomms' ? 0 : -1}
               className="w-full border-0"
               style={currentApp === 'actioncomms'
-                ? { height: 'calc(100vh - 5rem)', minHeight: '680px' }
+                ? { height: 'calc(100dvh - 5rem)', minHeight: 0 }
                 : {
                     position: 'fixed',
                     top: 0,
@@ -1916,7 +1924,11 @@ export default function App() {
                       title="Brazilian News"
                       src="/brasilia-news.html"
                       className="w-full border-0"
-                      style={{ height: 'calc(100vh - 5rem)', minHeight: '680px' }}
+                      onLoad={(event) => {
+                        event.currentTarget.contentWindow?.scrollTo(0, 0);
+                        window.scrollTo(0, 0);
+                      }}
+                      style={{ height: 'calc(100dvh - 5rem)', minHeight: 0 }}
                     />
                   )}
 

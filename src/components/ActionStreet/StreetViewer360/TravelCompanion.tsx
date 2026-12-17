@@ -277,10 +277,10 @@ export default function TravelCompanion({ cityId, spotId, paused, onStartChallen
             <Footprints className="h-4 w-4" />
           </span>
           <span className="min-w-0">
-            <span className={`block ${glass.label}`}>Travel companion</span>
+            <span className={`block ${glass.label}`}>Ajuda e desafios</span>
             <span className="block truncate text-xs font-black">{level.current.title} · {state.xp} XP</span>
           </span>
-          <ChevronDown className={`h-4 w-4 shrink-0 text-white/60 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+          <ChevronDown className={`h-4 w-4 shrink-0 text-white/60 transition-transform ${isOpen ? '' : '-rotate-180'}`} />
         </button>
         <div className="flex shrink-0 items-center gap-1">
           <button type="button" onClick={toggleSound} aria-label={soundEnabled ? 'Desativar voz e sons' : 'Ativar voz e sons'} aria-pressed={soundEnabled} className="rounded-full p-2 text-white/70 transition hover:bg-white/10 hover:text-white">
@@ -289,19 +289,18 @@ export default function TravelCompanion({ cityId, spotId, paused, onStartChallen
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 px-3 pb-3">
-        <button type="button" onClick={openDialogue} disabled={!availableDialogue} className={`${glass.secondaryButton} !min-h-10 !px-2 !py-2 !text-xs disabled:cursor-not-allowed disabled:opacity-45`}>
-          <MessageCircle className="h-4 w-4" />
-          {availableDialogue ? 'Conversar com local' : 'Sem nova conversa'}
-        </button>
-        <button type="button" onClick={onStartChallenge} disabled={tickets.available === 0} className={`${glass.primaryButton} !min-h-10 !px-2 !py-2 !text-xs disabled:cursor-not-allowed disabled:opacity-45`}>
-          <Ticket className="h-4 w-4" />
-          Desafio · {tickets.available}/3
-        </button>
-      </div>
-
       {isOpen && (
         <div className="max-h-[min(48dvh,25rem)] space-y-3 overflow-y-auto border-t border-white/10 px-4 pb-4 pt-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={openDialogue} disabled={!availableDialogue} className={`${glass.secondaryButton} !min-h-10 !px-2 !py-2 !text-xs disabled:cursor-not-allowed disabled:opacity-45`}>
+              <MessageCircle className="h-4 w-4" />
+              {availableDialogue ? 'Conversar com local' : 'Sem nova conversa'}
+            </button>
+            <button type="button" onClick={onStartChallenge} disabled={tickets.available === 0} className={`${glass.primaryButton} !min-h-10 !px-2 !py-2 !text-xs disabled:cursor-not-allowed disabled:opacity-45`}>
+              <Ticket className="h-4 w-4" />
+              Desafio · {tickets.available}/3
+            </button>
+          </div>
           <div className={`rounded-2xl px-3 py-2.5 ${glass.chip}`}>
             <p className="text-sm font-bold leading-snug">{highlightStreetPhrases(line.en, hotspots, onHotspot)}</p>
             <p className="mt-1 text-xs leading-relaxed text-white/65">{line.pt}</p>

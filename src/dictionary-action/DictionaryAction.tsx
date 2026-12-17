@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock3,
   Download,
+  Heart,
   Search,
   Share2,
   Trash2,
@@ -16,6 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { scenarioFilters } from './data';
+import {
+  getDailyDictionaryOptions,
+  getDailyDictionaryWord,
+  type LocalDictionaryEntry,
+} from './localDictionary';
 import {
   cacheHighlights,
   deleteHighlightFromSupabase,
@@ -44,6 +50,21 @@ const readHistory = (userId: string) => {
     return [];
   }
 };
+
+const readStoredWords = (key: string) => {
+  try {
+    const stored = localStorage.getItem(key);
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed) ? parsed.filter((word): word is string => typeof word === 'string') : [];
+  } catch (error) {
+    console.warn('Não foi possível ler os dados locais do dicionário:', error);
+    return [];
+  }
+};
+
+const todayKey = new Date().toISOString().slice(0, 10);
+const dailyWord = getDailyDictionaryWord(todayKey);
+const dailyOptions = getDailyDictionaryOptions(dailyWord);
 
 const getTextSegments = (text: string, highlights: UserHighlight[]) => {
   const found: Array<{ start: number; end: number; highlight: UserHighlight }> = [];
@@ -101,12 +122,33 @@ export default function DictionaryAction() {
   const [studentName, setStudentName] = useState('Aluno');
   const [query, setQuery] = useState('');
   const [entry, setEntry] = useState<CulturalEntry | null>(null);
+  const [localEntry, setLocalEntry] = useState<LocalDictionaryEntry | null>(null);
+  const [direction, setDirection] = useState<'en-pt' | 'pt-en' | null>(null);
+  const [alternatives, setAlternatives] = useState<LocalDictionaryEntry[]>([]);
+  const [searchSuggestions, setSearchSuggestions] = useState<ReturnType<typeof lookupDictionary>['suggestions']>([]);
   const [collocations, setCollocations] = useState<string[]>([]);
   const [notices, setNotices] = useState<string[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [activeScenario, setActiveScenario] = useState('');
   const [highlights, setHighlights] = useState<UserHighlight[]>([]);
   const [history, setHistory] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [dailyChoice, setDailyChoice] = useState(() => {
+    try {
+      return localStorage.getItem(`dictionary-action:daily:${todayKey}`) === 'solved' ? dailyWord.word : '';
+    } catch (error) {
+      console.warn('Não foi possível ler o progresso do desafio diário:', error);
+      return '';
+    }
+  });
+  const [dailySolved, setDailySolved] = useState(() => {
+    try {
+      return localStorage.getItem(`dictionary-action:daily:${todayKey}`) === 'solved';
+    } catch (error) {
+      console.warn('Não foi possível ler o progresso do desafio diário:', error);
+      return false;
+    }
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -124,6 +166,8 @@ export default function DictionaryAction() {
     () => highlights.filter((highlight) => highlight.word_key === entry?.word_key),
     [entry?.word_key, highlights],
   );
+  const favoriteKey = entry?.word_key ?? localEntry?.word ?? '';
+  const isFavorite = Boolean(favoriteKey && favorites.includes(favoriteKey));
 
   const selectedScenario = scenarioFilters.find((item) => item.value === activeScenario);
   const suggestionWord = selectedScenario?.suggestion || 'close';
@@ -141,6 +185,7 @@ export default function DictionaryAction() {
     if (!client) {
       setHighlights(readCachedHighlights('guest'));
       setHistory(readHistory('guest'));
+      setFavorites(readStoredWords('dictionary-action:favorites:guest'));
       return () => { mounted = false; };
     }
 
@@ -156,6 +201,7 @@ export default function DictionaryAction() {
       );
       setHighlights(readCachedHighlights(currentId));
       setHistory(readHistory(currentId));
+      setFavorites(readStoredWords(`dictionary-action:favorites:${currentId}`));
       if (!id) return;
       try {
         const remote = await loadHighlightsFromSupabase(id);
@@ -251,14 +297,21 @@ export default function DictionaryAction() {
       const result = await lookupDictionary(normalized);
       if (requestId !== searchSequence.current) return;
       setEntry(result.entry);
+      setLocalEntry(result.localEntry);
+      setDirection(result.direction);
+      setAlternatives(result.alternatives);
+      setSearchSuggestions(result.suggestions);
       setCollocations(result.collocations);
       setNotices(result.notices);
-      if (!result.entry) {
-        announce(`Não encontramos uma definição para “${normalized}”. Confira a grafia e tente novamente.`);
+      if (!result.entry && !result.localEntry) {
+        announce(result.suggestions.length
+          ? `Encontramos algumas opções parecidas com “${normalized}”.`
+          : `Ainda não temos “${normalized}” no dicionário local. Tente outra grafia ou palavra.`);
         return;
       }
+      const historyWord = result.entry?.word_key ?? result.localEntry?.word ?? normalized;
       setHistory((previous) => {
-        const updated = [result.entry!.word_key, ...previous.filter((word) => word !== result.entry!.word_key)];
+        const updated = [historyWord, ...previous.filter((word) => word !== historyWord)];
         try {
           localStorage.setItem(`dictionary-action:history:${userId}`, JSON.stringify(updated));
         } catch (error) {
@@ -427,6 +480,34 @@ export default function DictionaryAction() {
   };
 
   const resultHighlights = entry ? getEntryHighlights(entry.word_key) : [];
+
+  const toggleFavorite = (word: string) => {
+    const key = `dictionary-action:favorites:${userId}`;
+    setFavorites((previous) => {
+      const updated = previous.includes(word)
+        ? previous.filter((item) => item !== word)
+        : [word, ...previous];
+      try {
+        localStorage.setItem(key, JSON.stringify(updated));
+      } catch (error) {
+        console.warn('Não foi possível salvar os favoritos locais:', error);
+        announce('Não foi possível salvar este favorito neste navegador.');
+      }
+      return updated;
+    });
+  };
+
+  const answerDailyChallenge = (word: string) => {
+    setDailyChoice(word);
+    if (word !== dailyWord.word) return;
+    setDailySolved(true);
+    try {
+      localStorage.setItem(`dictionary-action:daily:${todayKey}`, 'solved');
+    } catch (error) {
+      console.warn('Não foi possível salvar o progresso do desafio diário:', error);
+    }
+  };
+
   return (
     <main className="dictionary-action" ref={ambientRef} onMouseUp={handleSelection} onKeyUp={handleSelection}>
       <div className="da-ambient" aria-hidden="true">
@@ -447,12 +528,11 @@ export default function DictionaryAction() {
         </button>
       </header>
 
-      <section className={`da-search-area ${entry ? 'da-search-area--compact' : ''}`}>
-        {!entry && (
+      <section className={`da-search-area ${entry || localEntry ? 'da-search-area--compact' : ''}`}>
+        {!entry && !localEntry && (
           <div className="da-intro">
             <p className="da-eyebrow">BRAZILIAN IN ACTION · ENGLISH, IN CONTEXT</p>
             <h1>Entenda o que as palavras <em>realmente</em> dizem.</h1>
-            <p>Nuance, pronúncia e contexto cultural — sem tradução ao pé da letra.</p>
           </div>
         )}
         <form className="da-search" onSubmit={(event) => { event.preventDefault(); void searchWord(query); }}>
@@ -461,8 +541,8 @@ export default function DictionaryAction() {
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Busque uma palavra ou expressão"
-            aria-label="Busque uma palavra ou expressão em inglês"
+            placeholder="Busque uma palavra ou expressão em português ou inglês"
+            aria-label="Busque uma palavra ou expressão em português ou inglês"
             autoComplete="off"
           />
           <button type="submit" disabled={isSearching || !query.trim()} aria-label="Pesquisar">
@@ -490,8 +570,90 @@ export default function DictionaryAction() {
               </button>
             ))}
           </div>
+          {searchSuggestions.length > 0 && (
+            <section className="da-search-suggestions" aria-live="polite">
+              <p>{searchSuggestions.some((match) => match.matchType === 'fuzzy') ? 'Talvez você quis dizer:' : 'Continue digitando ou escolha uma opção:'}</p>
+              <div>
+                {searchSuggestions.map((match) => (
+                  <button type="button" className="da-pill" key={`${match.entry.word}-${match.direction}`} onClick={() => void searchWord(match.entry.word)}>
+                    <strong>{match.entry.word}</strong>
+                    <span>{match.entry.translations.slice(0, 2).join(' · ')}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <section className="da-daily-challenge" aria-labelledby="da-daily-title">
+            <div className="da-daily-challenge__heading">
+              <div><p className="da-eyebrow">DESAFIO DO DIA · SEM CUSTO</p><h2 id="da-daily-title">Como se diz “{dailyWord.translations[0]}” em inglês?</h2></div>
+              <span>{dailySolved ? 'Concluído' : '1 pergunta'}</span>
+            </div>
+            <div className="da-daily-challenge__options">
+              {dailyOptions.map((option) => (
+                <button
+                  type="button"
+                  className={`da-pill ${dailyChoice === option ? (option === dailyWord.word ? 'is-correct' : 'is-incorrect') : ''}`}
+                  key={option}
+                  onClick={() => answerDailyChallenge(option)}
+                  disabled={dailySolved}
+                  aria-pressed={dailyChoice === option}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            {dailyChoice && (
+              <p className={`da-daily-challenge__feedback ${dailyChoice === dailyWord.word ? 'is-correct' : ''}`} role="status">
+                {dailyChoice === dailyWord.word ? 'Isso! Resposta certa. Volte amanhã para um novo desafio.' : 'Quase! Tente outra opção.'}
+              </p>
+            )}
+          </section>
         </div>
       </section>
+
+      {localEntry && !entry && (
+        <section className="da-result-wrap">
+          <article className="da-result da-local-result glass-panel">
+            <div className="da-result__top">
+              <div>
+                <p className="da-eyebrow">TRADUÇÃO LOCAL · {direction === 'pt-en' ? 'PORTUGUÊS → INGLÊS' : 'INGLÊS → PORTUGUÊS'}</p>
+                <div className="da-word-line"><h2>{localEntry.word}</h2><span className="da-ipa">{localEntry.ipa}</span></div>
+                <span className="da-result__meta">{localEntry.partOfSpeech} <span className="da-dot" /> Disponível sem conexão</span>
+              </div>
+              <div className="da-local-result__actions">
+                <button className={`da-icon-button ${isFavorite ? 'is-favorite' : ''}`} type="button" onClick={() => toggleFavorite(localEntry.word)} aria-label={isFavorite ? 'Remover dos favoritos' : 'Salvar nos favoritos'} aria-pressed={isFavorite}><Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} /></button>
+                <button className="da-icon-button" type="button" onClick={() => speak(localEntry.word, 1, 'local-word')} aria-label={`Ouvir ${localEntry.word}`}><Volume2 size={17} /></button>
+              </div>
+            </div>
+            <section className="da-local-result__meaning">
+              <h3>{direction === 'pt-en' ? 'Em inglês' : 'Em português'}</h3>
+              <div className="da-local-result__translations">
+                {(direction === 'pt-en' ? [localEntry.word] : localEntry.translations).map((translation) => (
+                  <button type="button" className="da-pill" key={translation} onClick={() => void searchWord(direction === 'pt-en' ? translation : localEntry.translations[0])}>{translation}</button>
+                ))}
+              </div>
+            </section>
+            {localEntry.examples.length > 0 && (
+              <section className="da-local-result__meaning">
+                <h3>Em uma frase</h3>
+                {localEntry.examples.map((example) => (
+                  <div className="da-local-result__example" key={example.sentence}>
+                    <p>{example.sentence}</p><p>{example.translation}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+            {alternatives.length > 0 && (
+              <section className="da-local-result__meaning">
+                <h3>Outras possibilidades</h3>
+                <div className="da-local-result__translations">
+                  {alternatives.map((alternative) => <button type="button" className="da-pill" key={alternative.word} onClick={() => void searchWord(alternative.word)}>{alternative.word} <span>— {alternative.translations[0]}</span></button>)}
+                </div>
+              </section>
+            )}
+          </article>
+        </section>
+      )}
 
       {entry && (
         <section className="da-result-wrap">
@@ -505,10 +667,23 @@ export default function DictionaryAction() {
                 </div>
                 <span className="da-result__meta">Inglês americano <span className="da-dot" /> {entry.grammatical_roles.length} {entry.grammatical_roles.length === 1 ? 'uso gramatical' : 'usos gramaticais'}</span>
               </div>
-              <button className="da-icon-button" type="button" onClick={() => setShareOpen(true)} aria-label="Compartilhar em um Story">
-                <Share2 size={18} strokeWidth={1.7} />
-              </button>
+              <div className="da-local-result__actions">
+                <button className={`da-icon-button ${isFavorite ? 'is-favorite' : ''}`} type="button" onClick={() => toggleFavorite(entry.word_key)} aria-label={isFavorite ? 'Remover dos favoritos' : 'Salvar nos favoritos'} aria-pressed={isFavorite}><Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} /></button>
+                <button className="da-icon-button" type="button" onClick={() => setShareOpen(true)} aria-label="Compartilhar em um Story"><Share2 size={18} strokeWidth={1.7} /></button>
+              </div>
             </div>
+            {localEntry && (
+              <section className="da-local-result__meaning da-local-result__meaning--curated">
+                <h3>Traduções possíveis</h3>
+                <div className="da-local-result__translations">{localEntry.translations.map((translation) => <span className="da-pill" key={translation}>{translation}</span>)}</div>
+              </section>
+            )}
+            {alternatives.length > 0 && (
+              <section className="da-local-result__meaning da-local-result__meaning--curated">
+                <h3>Outras traduções para esta busca</h3>
+                <div className="da-local-result__translations">{alternatives.map((alternative) => <button type="button" className="da-pill" key={alternative.word} onClick={() => void searchWord(alternative.word)}>{alternative.word} <span>— {alternative.translations[0]}</span></button>)}</div>
+              </section>
+            )}
 
             {notices.length > 0 && (
               <div className="da-notices" role="status">{notices.map((notice) => <p key={notice}>{notice}</p>)}</div>
@@ -658,6 +833,18 @@ export default function DictionaryAction() {
                   ))}
                 </div>
               ) : <p className="da-muted">Selecione uma frase no Raio-X para guardar seu primeiro grifo.</p>}
+            </section>
+            <section className="da-drawer__section">
+              <div className="da-drawer__section-title"><Heart size={15} /><h3>Palavras favoritas</h3><span>{favorites.length}</span></div>
+              {favorites.length ? (
+                <div className="da-history-list">
+                  {favorites.map((word) => (
+                    <button type="button" key={word} onClick={() => { setDrawerOpen(false); void searchWord(word); }}>
+                      {word}<ChevronRight size={14} />
+                    </button>
+                  ))}
+                </div>
+              ) : <p className="da-muted">Toque no coração de uma palavra para guardá-la aqui.</p>}
             </section>
             <section className="da-drawer__section">
               <div className="da-drawer__section-title"><Clock3 size={15} /><h3>Explorados recentemente</h3></div>

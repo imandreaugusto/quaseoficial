@@ -193,8 +193,8 @@ export default function ActionStreet({ onClose, currentUser }: Props) {
     setShowLegacyImport(false);
   };
 
-  const boardCity = (cityId: string, spotId?: string) => {
-    setStreetResume(spotId ? { spotId } : null);
+  const boardCity = (cityId: string, spotId?: string, openMission = false) => {
+    setStreetResume(openMission ? { spotId, openMission: true } : spotId ? { spotId } : null);
     goTo('map3d', cityId);
   };
 
@@ -241,6 +241,7 @@ export default function ActionStreet({ onClose, currentUser }: Props) {
         {view === 'lobby' && (
           <LobbyEmbarque
             onBoard={boardCity}
+            initialSelectedCityId={selectedCity}
             onWalk={(cityId) => {
               const saved = userId ? journeyStore.load(userId) : null;
               setStreetResume(saved?.cityId === cityId && saved.spotId
@@ -271,6 +272,11 @@ export default function ActionStreet({ onClose, currentUser }: Props) {
             resume={streetResume ?? undefined}
             onBack={() => goTo('lobby')}
             onExploreSpot={exploreSpot}
+            onBoardNextCity={(cityId, spotId) => boardCity(cityId, spotId, true)}
+            onOpenDestination={(cityId) => {
+              setStreetResume(null);
+              goTo('lobby', cityId);
+            }}
           />
           </div>
         )}

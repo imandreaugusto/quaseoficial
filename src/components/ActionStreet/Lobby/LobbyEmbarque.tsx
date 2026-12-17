@@ -18,6 +18,7 @@ import ActionStreetPushReminders from '../ActionStreetPushReminders';
 
 interface Props {
   onBoard: (cityId: string, spotId?: string) => void;
+  initialSelectedCityId?: string;
   onWalk: (cityId: string) => void;
   onClose: () => void;
   initialCamera?: CameraSnapshot;
@@ -30,9 +31,13 @@ const origin = {
   coordinates: actionStreetData.originHub.coordinates as [number, number],
 };
 
-export default function LobbyEmbarque({ onBoard, onWalk, onClose, initialCamera, resume, legacyImportNotice }: Props) {
+export default function LobbyEmbarque({ onBoard, initialSelectedCityId, onWalk, onClose, initialCamera, resume, legacyImportNotice }: Props) {
   const { state, updateState, allCities, profile } = useActionStreet();
-  const [selectedId, setSelectedId] = useState(() => (state.unlockedCities.includes(state.currentCity) ? state.currentCity : 'ny'));
+  const [selectedId, setSelectedId] = useState(() => {
+    const preferred = initialSelectedCityId
+      ?? (state.unlockedCities.includes(state.currentCity) ? state.currentCity : 'ny');
+    return allCities.some((city) => city.id === preferred) ? preferred : 'ny';
+  });
   const [confirmUnlock, setConfirmUnlock] = useState(false);
   const [passportTab, setPassportTab] = useState<PassportTab | null>(null);
   const [passportHighlight, setPassportHighlight] = useState<PassportHighlight | undefined>();

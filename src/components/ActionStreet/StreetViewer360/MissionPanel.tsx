@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Coins, MessagesSquare, RotateCcw, Sparkles, Stamp as StampIcon, X } from 'lucide-react';
+import { ArrowRight, Check, Coins, MessagesSquare, RotateCcw, Sparkles, X } from 'lucide-react';
 import gsap from 'gsap';
 import { missionPayout } from '../../../lib/actionStreet/economy';
 import { journeyStore } from '../../../lib/actionStreet/journeyStore';
-import { missionEngine, shuffleMissionOptions, type MissionState } from '../../../lib/actionStreet/missionEngine';
+import { getNextMissionDestinations, missionEngine, shuffleMissionOptions, type MissionState } from '../../../lib/actionStreet/missionEngine';
 import { persistenceManager } from '../../../lib/actionStreet/persistenceManager';
 import { getVisaStatus } from '../../../lib/actionStreet/visa';
 import { appendJournalEntry, awardXp, createJournalEntry } from '../../../lib/actionStreet/progression';
@@ -11,21 +11,34 @@ import { useActionStreet } from '../ActionStreetContext';
 import ClickableText from '../shared/ClickableText';
 import { glass } from '../shared/glass';
 import SpeechRateControl from '../shared/SpeechRateControl';
-import { getActionDollarNote } from '../ActionDollarNotes';
 
 interface Props {
   cityId: string;
   onClose: () => void;
-  onOpenPassport: (stampId: string) => void;
+  onAdvanceToCity: (cityId: string) => void;
+  onOpenDestination: (cityId?: string) => void;
   onLocationChange: (spotId: string) => void;
 }
 
-export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocationChange }: Props) {
-  const { state, updateState, getCityData, speechRate, setSpeechRate, profile, reportActivity } = useActionStreet();
+export default function MissionPanel({ cityId, onClose, onAdvanceToCity, onOpenDestination, onLocationChange }: Props) {
+  const { state, updateState, getCityData, allCities, speechRate, setSpeechRate, profile, reportActivity } = useActionStreet();
   const city = getCityData(cityId);
   const mission = city?.mission;
+  const destinations = city && mission
+    ? getNextMissionDestinations(
+        allCities,
+        state.unlockedCities,
+        [...state.completedMissions, mission.id],
+        city.id,
+      )
+    : {};
+  const nextCityId = destinations.available?.id;
+  const nextCity = destinations.available;
+  const nextLockedCity = destinations.locked;
   const locationChangeRef = useRef(onLocationChange);
   locationChangeRef.current = onLocationChange;
+  const advanceToCityRef = useRef(onAdvanceToCity);
+  advanceToCityRef.current = onAdvanceToCity;
   const panelRef = useRef<HTMLDivElement>(null);
   const [missionState, setMissionState] = useState<MissionState>(() => {
     const saved = journeyStore.load(profile?.userId)?.mission;
@@ -36,6 +49,7 @@ export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocati
   });
   const [selected, setSelected] = useState<number | null>(null);
   const [firstCompletion, setFirstCompletion] = useState(false);
+  const [secondsUntilDeparture, setSecondsUntilDeparture] = useState(5);
   const progressRef = useRef({ step: missionState.currentStep, allCorrect: missionState.allCorrect });
   const stepStartedAt = useRef(Date.now());
   const finishedRef = useRef(false);
@@ -57,6 +71,20 @@ export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocati
     }, panel);
     return () => context.revert();
   }, [firstCompletion]);
+
+  useEffect(() => {
+    if (!firstCompletion || !nextCityId) return;
+    const departureAt = Date.now() + 5_000;
+    const updateCountdown = () => {
+      setSecondsUntilDeparture(Math.max(0, Math.ceil((departureAt - Date.now()) / 1_000)));
+    };
+    const interval = window.setInterval(updateCountdown, 250);
+    const timeout = window.setTimeout(() => advanceToCityRef.current(nextCityId), 5_000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timeout);
+    };
+  }, [firstCompletion, nextCityId]);
 
   // Auto-save do passo da missão: ao fechar (por qualquer caminho) o aluno volta exatamente de onde parou.
   useEffect(() => {
@@ -95,7 +123,9 @@ export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocati
   const done = missionEngine.isMissionComplete(missionState);
   const visa = getVisaStatus(state, city.id);
   const payout = missionPayout({ base: mission.rewardDollars, allCorrect: missionState.allCorrect, streakCount: state.streak.count, bonusesActive: !visa.expired });
-  const stampId = city.stamp.id;
+  const amountShort = nextLockedCity
+    ? Math.max(0, nextLockedCity.unlockCost - state.balance - payout.total)
+    : 0;
 
   const choose = (index: number) => {
     if (selected !== null || !step) return;
@@ -183,29 +213,58 @@ export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocati
             <h3 className="mt-3 text-2xl font-black">Missão completa!</h3>
             {firstCompletion ? (
               <>
-                <img
-                  src={getActionDollarNote(cityId).image}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="mx-auto mt-4 aspect-[1.55] w-48 rounded-lg object-cover shadow-xl"
-                />
-                <p className="mt-2 inline-flex items-center gap-2 text-lg font-black text-amber-200">
-                  <Coins className="h-5 w-5" />+{payout.total} Action Dollars
+                <p className="mt-3 inline-flex items-center gap-2 text-lg font-black text-amber-200">
+                  <Coins className="h-5 w-5" />+{payout.total} Action Dollars · +50 XP
                 </p>
-                <ul className="mt-1 space-y-0.5 text-xs font-bold text-white/70" aria-label="Detalhe da recompensa">
-                  <li>Missão: +{payout.base}</li>
-                  {payout.perfectBonus > 0 && <li className="text-emerald-300">Bônus por acertar tudo: +{payout.perfectBonus}</li>}
-                  {payout.streakBonus > 0 && <li className="text-orange-300">Ofensiva de viagem (x{payout.streakMultiplier}): +{payout.streakBonus}</li>}
-                  {!payout.bonusesActive && <li className="text-amber-300">Bônus desligados: seu visto de {city.stateName} estava expirado</li>}
-                </ul>
-                <p className="mt-3 text-sm text-white/75">
-                  Próximo passo: carimbe seu passaporte. Depois, feche o passaporte para voltar à rua.
-                </p>
-                <button type="button" onClick={() => onOpenPassport(stampId)} className={`mt-5 w-full ${glass.primaryButton}`}>
-                  <StampIcon className="h-5 w-5" />
-                  Carimbar meu passaporte
-                </button>
+                <p className="mt-1 text-xs font-semibold text-emerald-200">Carimbo de {city.stateName} adicionado ao passaporte.</p>
+                {nextCity ? (
+                  <div className="mt-5">
+                    <p className={glass.label}>Próxima missão</p>
+                    <p className="mt-1 text-lg font-black">{nextCity.city}</p>
+                    <p className="mt-1 text-sm text-white/70">Embarcando automaticamente em {secondsUntilDeparture} s.</p>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                      <div
+                        className="h-full rounded-full bg-emerald-300 transition-[width] duration-300"
+                        style={{ width: `${(secondsUntilDeparture / 5) * 100}%` }}
+                      />
+                    </div>
+                    <button type="button" onClick={() => advanceToCityRef.current(nextCity.id)} className={`mt-4 w-full ${glass.primaryButton}`}>
+                      Ir para {nextCity.city} agora
+                      <ArrowRight className="h-5 w-5" />
+                    </button>
+                    <button type="button" onClick={onClose} className={`mt-2 w-full ${glass.secondaryButton}`}>
+                      Continuar explorando aqui
+                    </button>
+                  </div>
+                ) : nextLockedCity ? (
+                  <div className="mt-5">
+                    <p className={glass.label}>Próximo destino</p>
+                    <p className="mt-1 text-lg font-black">{nextLockedCity.city}</p>
+                    <p className="mt-1 text-sm text-white/70">
+                      {amountShort === 0
+                        ? `Desbloqueie este destino por ${nextLockedCity.unlockCost} Action Dollars.`
+                        : `Custa ${nextLockedCity.unlockCost} Action Dollars; depois da recompensa, faltam ${amountShort}.`}
+                    </p>
+                    <button type="button" onClick={() => onOpenDestination(nextLockedCity.id)} className={`mt-4 w-full ${glass.primaryButton}`}>
+                      Ver próximo destino
+                      <ArrowRight className="h-5 w-5" />
+                    </button>
+                    <button type="button" onClick={onClose} className={`mt-2 w-full ${glass.secondaryButton}`}>
+                      Continuar explorando aqui
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-5">
+                    <p className="text-sm text-white/70">Você concluiu todas as missões disponíveis. Explore a cidade ou veja os destinos.</p>
+                    <button type="button" onClick={() => onOpenDestination()} className={`mt-4 w-full ${glass.primaryButton}`}>
+                      Ver destinos
+                      <ArrowRight className="h-5 w-5" />
+                    </button>
+                    <button type="button" onClick={onClose} className={`mt-2 w-full ${glass.secondaryButton}`}>
+                      Continuar explorando aqui
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <p className="mt-2 text-sm text-white/70">Você já concluiu esta missão e recebeu a recompensa. Feche este painel para voltar à rua ou pratique novamente.</p>
@@ -223,8 +282,8 @@ export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocati
         ) : (
           step && (
             <div className="relative mt-5">
-              <p className={`${glass.chip} mb-3 !rounded-2xl px-4 py-3 text-sm leading-relaxed text-white/90`}>
-                Leia a fala em inglês, escolha a resposta mais natural e confira a explicação em português. Depois, toque em <strong>Continuar</strong>.
+              <p className="mb-3 text-sm text-white/75">
+                Escolha a resposta mais natural.
               </p>
               {progress.current === 1 && <p className="mb-3 text-sm text-white/70">{mission.description}</p>}
 
@@ -239,7 +298,6 @@ export default function MissionPanel({ cityId, onClose, onOpenPassport, onLocati
                 </div>
               </div>
 
-              <p className="mt-4 text-xs text-white/55">A correção e o feedback são locais; nenhuma resposta é enviada para uma IA.</p>
               <ul className="mt-3 space-y-2">
                 {orderedOptions.map((option) => {
                   const index = step.options.indexOf(option);

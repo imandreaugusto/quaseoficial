@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Banknote, BookMarked, BookOpen, Backpack, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
+import { Banknote, BookMarked, BookOpen, Backpack, Check, Globe, Lock, MapPin, Plane, ScrollText, ShieldCheck, X } from 'lucide-react';
 import gsap from 'gsap';
 import { getAdventureItem, getAdventurePhrase } from '../../../lib/actionStreet/adventureCatalog';
 import { loadVisaOnboardingRecord } from '../../../lib/actionStreet/visaOnboarding';
@@ -133,25 +133,83 @@ export default function PassportModal({ initialTab, highlight: initialHighlight,
         {tab === 'stamps' ? (
           <div className="relative">
             {visaOnboardingRecord && (
-              <section className={`mb-5 rounded-2xl p-4 ${glass.chip}`} aria-label="Visto e entrada simulados">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className={glass.label}>Registro de treinamento · não é documento oficial</p>
-                    <h3 className="mt-1 text-sm font-black">Prática de visto B1/B2 · chegada pelo JFK</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-white/65">
-                      DS-160: {visaOnboardingRecord.purpose === 'tourism' ? 'Tourism / Vacation' : 'Business'} · {visaOnboardingRecord.intendedStay === '10-days' ? '10 Days' : visaOnboardingRecord.intendedStay === '2-weeks' ? '2 Weeks' : '1 Month'} · New York City
-                    </p>
-                    <p className="mt-1 text-[10px] text-white/45">
-                      Concluído em {new Date(visaOnboardingRecord.admittedAt).toLocaleDateString('pt-BR')}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="rotate-[-3deg] rounded border-2 border-emerald-300/50 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-100">
-                        U.S. Visa B1/B2 · Training Only
+              <section
+                className="relative isolate mb-5 overflow-hidden rounded-3xl border border-amber-100/25 bg-gradient-to-br from-[#0c1a2e] via-[#173353] to-[#0a1525] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.28)] sm:p-5"
+                aria-label="Visto e entrada simulados"
+              >
+                <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(244,211,142,0.13),transparent_48%)]" />
+                <Globe className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-amber-100/[0.07]" strokeWidth={0.7} aria-hidden="true" />
+                <div className="relative">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-100/30 bg-amber-100/10 text-amber-100">
+                        <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <span className="rotate-[2deg] rounded border-2 border-emerald-300/50 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-100">
-                        Admitted · JFK · Training Only
-                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-black uppercase tracking-[0.16em] text-amber-50/75">Action Street · passaporte digital</p>
+                        <h3 className="mt-0.5 text-base font-black sm:text-lg">Sua jornada de treinamento</h3>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-amber-100/30 bg-amber-100/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-wider text-amber-50">
+                      Simulação
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]">
+                    <div className="min-w-0">
+                      <p className="text-[9px] font-black uppercase tracking-[0.16em] text-sky-100/70">Prática de visto B1/B2 · chegada pelo JFK</p>
+                      <p className="mt-1 text-xs leading-relaxed text-white/65">
+                        Exercício educativo de viagem e inglês. Não é uma solicitação oficial e não gera documentos válidos.
+                      </p>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                          <p className="text-[8px] font-black uppercase tracking-wider text-white/45">Finalidade</p>
+                          <p className="mt-1 text-xs font-bold text-white/90">
+                            {visaOnboardingRecord.purpose === 'tourism' ? 'Tourism / Vacation' : 'Business'}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                          <p className="text-[8px] font-black uppercase tracking-wider text-white/45">Permanência simulada</p>
+                          <p className="mt-1 text-xs font-bold text-white/90">
+                            {visaOnboardingRecord.intendedStay === '10-days' ? '10 Days' : visaOnboardingRecord.intendedStay === '2-weeks' ? '2 Weeks' : '1 Month'}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-[10px] text-white/45">
+                        Concluído em {new Date(visaOnboardingRecord.admittedAt).toLocaleDateString('pt-BR')}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <span className="inline-flex rotate-[-3deg] items-center gap-1.5 rounded-lg border border-emerald-200/45 bg-emerald-300/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-wide text-emerald-100">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          U.S. Visa B1/B2 · Training Only
+                        </span>
+                        <span className="inline-flex rotate-[2deg] items-center gap-1.5 rounded-lg border border-emerald-200/45 bg-emerald-300/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-wide text-emerald-100">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          Admitted · JFK · Training Only
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="relative min-h-36 overflow-hidden rounded-2xl border border-white/15 bg-slate-900 sm:min-h-full">
+                      <img
+                        src={`${import.meta.env.BASE_URL}backgrounds/empire-state-building-ny-1920.jpg`}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-slate-950/10" />
+                      <div className="absolute inset-x-0 bottom-0 p-3">
+                        <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.16em] text-sky-100/80">
+                          <MapPin className="h-3 w-3" aria-hidden="true" />
+                          Próximo destino
+                        </p>
+                        <p className="mt-1 text-lg font-black text-white">New York City</p>
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-semibold text-white/65">
+                          <Plane className="h-3 w-3" aria-hidden="true" />
+                          JFK · Estados Unidos
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>

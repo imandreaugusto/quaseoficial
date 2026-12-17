@@ -680,16 +680,23 @@ const COMMON_DICTIONARY: Record<string, string> = {
   });
 
   return (
-    <div className={`readclub-shell ${heightClass} w-full flex overflow-hidden overscroll-none text-white`}>
+    <div className={`readclub-shell ${activeBook ? 'readclub-shell--reading' : 'readclub-shell--library'} ${heightClass} w-full flex gap-2 overflow-hidden overscroll-none px-2 pb-2 text-white sm:gap-3 sm:px-3 sm:pb-3`}>
       {/* 1. Left Sidebar: Library Selector */}
       {!activeBook && (
-        <div className="readclub-library-panel mx-auto w-full max-w-[28rem] md:mx-0 md:w-80 md:max-w-none box-border min-h-0 flex flex-col overflow-x-hidden overflow-y-auto rounded-2xl border border-white/20 bg-neutral-950/35 p-4 pt-16 shadow-xl backdrop-blur-xl md:pt-4 h-full flex-shrink-0 z-20">
-          <div className="text-center mb-4">
-            <h3 className="text-xs font-light tracking-[0.25em] uppercase text-white/50">Biblioteca</h3>
+        <div className="readclub-library-panel mx-auto box-border flex h-full min-h-0 w-full max-w-[28rem] flex-shrink-0 flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] border border-white/10 p-4 pt-16 shadow-2xl md:mx-0 md:w-[21rem] md:max-w-none md:p-5 md:pt-5 xl:w-[23rem]">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="readclub-library-mark" aria-hidden="true"><BookOpen size={19} /></span>
+              <div className="min-w-0">
+                <p className="readclub-eyebrow">COFFEE &amp; READ</p>
+                <h3 className="readclub-library-title">Biblioteca</h3>
+              </div>
+            </div>
+            <span className="readclub-library-count">{library.filter((book) => book.type === activeTab).length}</span>
           </div>
 
-          <div className="mb-4">
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/65">Escolha o nível</div>
+          <div className="readclub-level-section mb-4">
+            <div className="mb-2 text-[11px] font-semibold tracking-wide text-white/55">Escolha o nível</div>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar biblioteca por nível">
               {[{ value: 'all', label: 'Todos os níveis' }, ...availableLevels.map((level) => ({ value: level, label: level })), ...(hasBooksWithoutLevel ? [{ value: 'unassigned', label: 'Sem nível' }] : [])].map(({ value, label }) => (
                 <button
@@ -697,10 +704,10 @@ const COMMON_DICTIONARY: Record<string, string> = {
                   type="button"
                   onClick={() => setSelectedLevel(value === 'unassigned' ? 'unassigned' : value)}
                   aria-pressed={selectedLevel === value}
-                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold tracking-wide transition-colors cursor-pointer ${
+                  className={`readclub-level-pill min-h-8 rounded-full border px-3 py-1.5 text-[10px] font-semibold tracking-wide transition-all cursor-pointer ${
                     selectedLevel === value
-                      ? 'border-amber-300/60 bg-amber-400/25 text-amber-100'
-                      : 'border-white/15 bg-white/5 text-white/75 hover:border-white/30 hover:text-white'
+                      ? 'is-selected'
+                      : ''
                   }`}
                 >
                   {label}
@@ -709,23 +716,23 @@ const COMMON_DICTIONARY: Record<string, string> = {
             </div>
           </div>
 
-          <div className="relative mb-4">
-            <Search className="absolute left-3 top-2.5 text-white/30" size={14} />
+          <div className="readclub-search-wrap relative mb-4">
+            <Search className="absolute left-3 top-3 text-white/40" size={15} />
             <input
               type="text"
               placeholder="Buscar..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-1.5 text-xs focus:outline-none focus:border-white/30 text-white"
+              className="readclub-search-input w-full rounded-xl border py-2.5 pl-9 pr-3 text-xs text-white focus:outline-none"
             />
           </div>
 
           {canManageLibrary && (
             <button
               onClick={handleOpenAddStory}
-              className="w-full py-2 bg-white/5 border border-dashed border-white/10 hover:border-white/30 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white/60 hover:text-white transition-all flex items-center justify-center gap-1.5 mb-4 cursor-pointer"
+              className="readclub-add-button mb-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer"
             >
-              <Plus size={12} />
+              <Plus size={14} />
               <span>Adicionar Novo</span>
             </button>
           )}
@@ -741,22 +748,22 @@ const COMMON_DICTIONARY: Record<string, string> = {
             const readCount = tabBooks.filter((b) => isBookRead(b.id)).length;
             const percent = tabBooks.length ? Math.round((readCount / tabBooks.length) * 100) : 0;
             return (
-              <div className="mb-4 rounded-2xl border border-white/20 bg-white/10 p-3 backdrop-blur-xl">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-white/70">
+              <div className="readclub-progress-card mb-4 rounded-2xl border p-3.5">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.09em] text-white/70">
                   <span>{readCount} de {tabBooks.length} lidos</span>
-                  <span className="text-emerald-300">{percent}%</span>
+                  <span className="readclub-progress-value">{percent}%</span>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-500" style={{ width: `${percent}%` }} />
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="readclub-progress-bar h-full rounded-full transition-all duration-500" style={{ width: `${percent}%` }} />
                 </div>
-                <div className="mt-3 flex gap-1" role="group" aria-label="Filtrar por leitura">
+                <div className="mt-3 flex gap-1.5" role="group" aria-label="Filtrar por leitura">
                   {([['all', 'Todos'], ['unread', 'Não lidos'], ['read', 'Lidos']] as const).map(([value, label]) => (
                     <button
                       key={value}
                       type="button"
                       onClick={() => setReadFilter(value)}
                       aria-pressed={readFilter === value}
-                      className={`flex-1 rounded-full border px-2 py-1 text-[10px] font-bold uppercase tracking-wider transition cursor-pointer ${readFilter === value ? 'border-emerald-300/50 bg-emerald-400/25 text-white' : 'border-white/15 bg-white/5 text-white/60 hover:text-white'}`}
+                      className={`readclub-read-filter min-h-8 flex-1 rounded-full border px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition cursor-pointer ${readFilter === value ? 'is-selected' : ''}`}
                     >
                       {label}
                     </button>
@@ -767,8 +774,9 @@ const COMMON_DICTIONARY: Record<string, string> = {
           })()}
 
           {/* Groupings display Accordion */}
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-white/50">
-            {Object.values(groupedBooks).reduce((total, books) => total + books.length, 0)} histórias · role para ver todas
+          <p className="readclub-list-summary mb-2 flex items-center justify-between gap-2">
+            <span>{Object.values(groupedBooks).reduce((total, books) => total + books.length, 0)} histórias</span>
+            <span>Explore por categoria</span>
           </p>
           <div className="readclub-library-list min-h-[8rem] flex-1 overflow-y-auto flex flex-col gap-2">
             {Object.keys(groupedBooks).length === 0 ? (
@@ -780,37 +788,37 @@ const COMMON_DICTIONARY: Record<string, string> = {
                 const categoryId = `readclub-category-${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                 return (
-                  <div key={category} className="shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/25">
+                  <div key={category} className="readclub-category shrink-0 overflow-hidden rounded-xl border">
                     <button
                       type="button"
                       onClick={() => handleToggleCategory(category)}
                       aria-expanded={isExpanded}
                       aria-controls={categoryId}
-                      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold tracking-wide text-white/90 uppercase transition-colors hover:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer"
+                      className="readclub-category__toggle flex min-h-12 w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer"
                     >
-                      <BookOpen size={16} aria-hidden="true" className="shrink-0 text-amber-300" />
+                      <BookOpen size={16} aria-hidden="true" className="readclub-category__icon shrink-0" />
                       <span className="min-w-0 flex-1 truncate">{category}</span>
-                      <span className="shrink-0 rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/80">
+                      <span className="readclub-category__count shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold">
                         {categoryBooks.length}
                       </span>
                       {isExpanded ? <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-white/70" /> : <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-white/70" />}
                     </button>
 
-                    <div id={categoryId} hidden={!isExpanded} className="flex flex-col gap-1 border-t border-white/10 px-2 pb-2 pt-1">
+                    <div id={categoryId} hidden={!isExpanded} className="readclub-category__content flex flex-col gap-1.5 border-t px-2 pb-2.5 pt-2">
                         {categoryBooks.map((b) => (
                           <div
                             key={b.id}
-                            className="group flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.025] p-2 transition-colors hover:border-white/15 hover:bg-white/[0.07]"
+                            className="readclub-book-row group flex items-center justify-between rounded-xl border p-2.5 transition-all"
                           >
                             <div className="flex-1 min-w-0 pr-2">
                               <div className="flex items-center justify-between w-full">
                                 <button
                                   onClick={() => enterReadingMode(b, null)}
-                                  className={`min-w-0 flex-1 whitespace-normal break-words text-left text-xs font-medium leading-snug hover:text-white cursor-pointer ${isBookRead(b.id) ? 'text-white/70' : 'text-white'}`}
+                                  className={`readclub-book-title min-w-0 flex-1 whitespace-normal break-words text-left text-xs font-medium leading-snug cursor-pointer ${isBookRead(b.id) ? 'is-read' : ''}`}
                                 >
                                   <span className="notranslate" translate="no">{b.title}</span>
                                   {b.level && (
-                                    <span className="ml-2 rounded border border-amber-300/30 bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-100">
+                                    <span className="readclub-book-level ml-2 rounded border px-1.5 py-0.5 text-[9px] font-bold">
                                       {b.level}
                                     </span>
                                   )}
@@ -838,7 +846,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
                               <div className="mt-1 flex flex-col gap-0.5">
                                 <button
                                   onClick={() => handleOpenNewSession(b)}
-                                  className="text-[9px] text-amber-400 hover:text-amber-300 font-semibold uppercase tracking-wider cursor-pointer"
+                                  className="readclub-session-add text-[9px] font-semibold uppercase tracking-wider cursor-pointer"
                                 >
                                   + Sessão
                                 </button>
@@ -872,7 +880,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
                             </div>
 
                             {canManageLibrary && (
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                              <div className="flex items-center gap-1 opacity-0 transition-all group-hover:opacity-100 group-focus-within:opacity-100">
                                 <button
                                   onClick={() => handleOpenEditStory(b)}
                                   className="p-1 rounded text-white/40 hover:text-white hover:bg-white/10 cursor-pointer"
@@ -905,11 +913,11 @@ const COMMON_DICTIONARY: Record<string, string> = {
       )}
 
       {/* 2. Right Workspace (Reading Room Stage) */}
-      <div className="min-h-0 flex-1 flex flex-col relative h-full overflow-hidden">
+      <div className="readclub-workspace min-h-0 flex-1 flex flex-col relative h-full overflow-hidden">
         {activeBook ? (
           <div className="min-h-0 flex-1 flex flex-col h-full relative overflow-hidden">
             {/* Floating Topbar inside reader (No solid background bar, floating pills like Lousa de Horarios) */}
-            <div className="px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30 flex-shrink-0 pl-24 sm:pl-28 md:pl-6 pointer-events-auto">
+            <div className="readclub-reader-toolbar px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30 flex-shrink-0 pl-24 sm:pl-28 md:pl-6 pointer-events-auto">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
                 <button
                   type="button"
@@ -1555,16 +1563,17 @@ const COMMON_DICTIONARY: Record<string, string> = {
           </div>
         ) : (
           /* Landing presentation when no story selected */
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center select-none bg-radial from-neutral-900/40 via-transparent">
-            <div className="mb-4 drop-shadow-2xl">
-              <BrazilianLogo size="xl" />
+          <div className="readclub-welcome flex-1 flex flex-col items-center justify-center p-6 text-center select-none sm:p-8">
+            <div className="readclub-welcome__content">
+              <span className="readclub-welcome__icon" aria-hidden="true"><BookOpen size={22} strokeWidth={1.6} /></span>
+              <div className="readclub-welcome__brand"><BrazilianLogo size="xl" /></div>
+              <p className="readclub-eyebrow readclub-welcome__eyebrow">COFFEE &amp; READ · READING ROOM</p>
+              <h2>Uma boa história muda o ritmo do dia.</h2>
+              <p className="readclub-welcome__copy">
+                Escolha um título na biblioteca para começar a ler, ouvir e explorar novas palavras.
+              </p>
+              <div className="readclub-welcome__footer"><span>READ</span><i /><span>LISTEN</span><i /><span>GROW</span></div>
             </div>
-            <h2 className="text-sm font-semibold tracking-[0.25em] text-white/50 uppercase mt-2">
-              READ CLUB
-            </h2>
-            <p className="text-xs text-white/40 mt-2 max-w-sm leading-relaxed">
-              Desenvolva as habilidades de compreensão, leitura e vocabulário de seus alunos. Selecione uma história ou música na biblioteca ao lado para iniciar.
-            </p>
           </div>
         )}
       </div>

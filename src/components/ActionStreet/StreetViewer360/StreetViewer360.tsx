@@ -31,6 +31,8 @@ interface Props {
   cityId: string;
   onBack: () => void;
   onExploreSpot: (cityId: string, spotId: string) => void;
+  onBoardNextCity: (cityId: string, spotId?: string) => void;
+  onOpenDestination: (cityId?: string) => void;
   resume?: StreetResume;
 }
 
@@ -49,7 +51,7 @@ function findEntrySpotId(city: City | undefined, preferredSpotId: string | undef
     ?? '';
 }
 
-export default function StreetViewer360({ cityId, onBack, onExploreSpot, resume }: Props) {
+export default function StreetViewer360({ cityId, onBack, onExploreSpot, onBoardNextCity, onOpenDestination, resume }: Props) {
   const { state, updateState, getCityData, allCities, profile, reportActivity } = useActionStreet();
   const city = getCityData(cityId);
   const [spotId, setSpotId] = useState(() => findEntrySpotId(
@@ -180,6 +182,15 @@ export default function StreetViewer360({ cityId, onBack, onExploreSpot, resume 
     setShowMission(true);
   };
 
+  const boardNextMission = (nextCityId: string) => {
+    const destination = allCities.find((item) => item.id === nextCityId);
+    if (!destination) return;
+    const missionSpotId = destination.mission.locationSpotId
+      ?? destination.arrivalSpotId
+      ?? destination.spots[0]?.id;
+    onBoardNextCity(destination.id, missionSpotId);
+  };
+
   const exploreSpot = (targetCityId: string, targetSpotId: string) => {
     setPassport(null);
     if (targetCityId === city.id) {
@@ -234,13 +245,13 @@ export default function StreetViewer360({ cityId, onBack, onExploreSpot, resume 
             {missionDone ? <Check className="h-4 w-4" /> : <MessagesSquare className="h-4 w-4" />}
           </span>
           <span className="min-w-0">
-            <span className={`block ${glass.label}`}>{missionDone ? 'Missão concluída · praticar novamente' : 'Sua missão agora · ir ao local'}</span>
+            <span className={`block ${glass.label}`}>{missionDone ? 'Missão concluída · praticar novamente' : 'Missão atual · toque para começar'}</span>
             <span className="block truncate text-sm font-black">{city.mission.title}</span>
             {visaExpired && <span className="block text-[11px] font-bold text-amber-300">Visto expirado · bônus desligados</span>}
           </span>
       </button>
 
-      <HUDBottom key={spot.id} title={guide.title} text={guide.text} defaultExpanded={spot.id === city.arrivalSpotId} />
+      <HUDBottom key={spot.id} title={guide.title} text={guide.text} />
       <MiniMapGoogle
         city={city}
         currentSpotId={spot.id}
@@ -278,10 +289,8 @@ export default function StreetViewer360({ cityId, onBack, onExploreSpot, resume 
           cityId={city.id}
           onClose={() => setShowMission(false)}
           onLocationChange={(nextSpotId) => travel(nextSpotId)}
-          onOpenPassport={(stampId) => {
-            setShowMission(false);
-            setPassport({ tab: 'stamps', highlight: { stampId, kind: 'earn' } });
-          }}
+          onAdvanceToCity={boardNextMission}
+          onOpenDestination={onOpenDestination}
         />
       )}
       {passport && (

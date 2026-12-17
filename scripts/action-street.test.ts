@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { actionStreetCities } from '../src/data/actionStreetCities';
 import { applyChallengeResult, CHALLENGE_REWARD_DOLLARS, CHALLENGE_REWARD_XP, chooseLocalChallenge } from '../src/lib/actionStreet/challengeEngine';
-import { shuffleMissionOptions } from '../src/lib/actionStreet/missionEngine';
+import { getNextMissionDestinations, shuffleMissionOptions } from '../src/lib/actionStreet/missionEngine';
 import { applyDialogueChoice, getAvailableDialogueChoices, getDialogueForSpot, presentDialogue, type LocalDialogue } from '../src/lib/actionStreet/dialogueEngine';
 import { missionPayout } from '../src/lib/actionStreet/economy';
 import { getDiscoveredSpotIds } from '../src/lib/actionStreet/discovery';
@@ -215,6 +215,21 @@ test('mission options are deterministically shuffled and keep every option', () 
   assert.equal(new Set(first.map((option) => option.text)).size, options.length);
   assert.equal(first.filter((option) => option.isCorrect).length, 1);
   assert.deepEqual(shuffleMissionOptions(options, 'mission-a:1'), shuffleMissionOptions(options, 'mission-a:1'));
+});
+
+test('next mission destination skips completed and locked cities while preserving route order', () => {
+  const ny = cities.find((city) => city.id === 'ny')!;
+  const california = cities.find((city) => city.id === 'ca')!;
+  const illinois = cities.find((city) => city.id === 'il')!;
+  const destinations = getNextMissionDestinations(
+    [ny, california, illinois],
+    ['ny', 'il'],
+    [ny.mission.id],
+    'ny',
+  );
+
+  assert.equal(destinations.available?.id, 'il');
+  assert.equal(destinations.locked?.id, 'ca');
 });
 
 test('mission payout adds bonuses together and drops them when the visa is expired', () => {

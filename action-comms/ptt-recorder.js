@@ -1,4 +1,4 @@
-import { playRadioCue } from "./radio-audio.js";
+import { playRadioCue, unlockRadioAudio } from "./radio-audio.js";
 import { connectActionComms } from "./comms-realtime.js";
 
 const MAX_RECORDING_MS = 15_000;
@@ -65,11 +65,7 @@ const localChannels = [
   { slug: "pronunciation-help", name: "#pronunciation-help", description: "Share a phrase and practice its pronunciation." },
 ];
 let channels = localChannels.map((channel) => ({ ...channel, channelSlug: channel.slug, isChannel: true }));
-let friends = [
-  { id: "sample-maya", userId: "sample-maya", name: "Maya Santos", city: "São Paulo", state: "SP", status: "online", bio: "Practicing pronunciation", initials: "MS" },
-  { id: "sample-lucas", userId: "sample-lucas", name: "Lucas Ferreira", city: "Recife", state: "PE", status: "busy", bio: "At the coffee shop", initials: "LF" },
-  { id: "sample-ana", userId: "sample-ana", name: "Ana Costa", city: "Curitiba", state: "PR", status: "offline", bio: "Learning every day", initials: "AC" },
-];
+let friends = [];
 
 let connection;
 let currentTarget = channels[0];
@@ -638,7 +634,13 @@ function renderContacts() {
   if (!items.length) {
     const empty = document.createElement("p");
     empty.className = "contact-empty";
-    empty.textContent = activeTab === "channels" ? "No channels available." : "No learners match this search.";
+    empty.textContent = activeTab === "channels"
+      ? "No channels available."
+      : !connection
+        ? "Connect to the platform to view registered accounts."
+        : friends.length
+          ? "No accounts match this search."
+          : "No platform accounts are available.";
     contactList.append(empty);
     return;
   }
@@ -783,7 +785,7 @@ function setConnectionMode(connected, message) {
   connectionBadge.classList.toggle("is-connected", connected);
   connectionBadge.querySelector(".mode-dot").classList.toggle("is-offline", !connected);
   connectionBadge.lastChild.textContent = connected ? " LIVE" : " LOCAL MODE";
-  contactScope.textContent = connected ? "LIVE DATA" : "SAMPLE DATA";
+  contactScope.textContent = connected ? "PLATFORM ACCOUNTS" : "NOT CONNECTED";
   document.querySelector("#localExpiry").textContent = connected ? "PRIVATE DMs · 5 MIN / CHANNELS · 24 H" : "LOCAL AUDIO · 5 MIN";
   if (message) setMessage(message, !connected);
 }
@@ -982,7 +984,7 @@ async function playIncoming(item, automatic) {
     item.playing = true;
     pendingInbox.delete(item.message.id);
     renderQueue();
-    if (automatic) await playRadioCue("incoming");
+    await playRadioCue("incoming");
     await waveSurfer?.play();
     if (fallbackAudio) await fallbackAudio.play();
     if (!waveSurfer && !fallbackAudio) throw new Error("O player de áudio não foi inicializado.");
@@ -1001,6 +1003,7 @@ async function playIncoming(item, automatic) {
 async function finishPlayback(clip) {
   if (!clip || clip.finished) return;
   clip.finished = true;
+  if (!clip.isOutgoing) void playRadioCue("stop");
   audioIsPlaying = false;
   setPttLed("off");
   setStatus(locked ? "MIC LOCKED" : "READY");
@@ -1060,16 +1063,17 @@ function maybeLockFromGesture(event) {
 }
 
 function releasePtt() {
+  const wasPressed = pressed;
   setPressedAnimation(false);
+  pressed = false;
   if (starting) {
-    pressed = false;
+    if (wasPressed && !locked) void playRadioCue("stop");
     return;
   }
   if (!recording) {
-    pressed = false;
+    if (wasPressed && !locked) void playRadioCue("stop");
     return;
   }
-  pressed = false;
   if (locked) return;
   finishRecording();
 }
@@ -1284,7 +1288,6 @@ function completeRecording() {
   resetPttState();
 
   if (shouldSave) {
-    void playRadioCue("stop", setPttLed);
     createLocalClip(blob, durationMs, previewBlob, previewUnavailable);
     clearPcmPreviewData();
     return;
@@ -1303,6 +1306,7 @@ function completeRecording() {
 
 function finishRecording() {
   if (!recording || !recorder || recorder.state === "inactive") return;
+  void playRadioCue("stop");
   const elapsed = performance.now() - recordingStartedAt;
   finishShouldSave = elapsed >= MIN_RECORDING_MS && hasAudibleInput;
   recording = false;
@@ -1416,7 +1420,6 @@ async function beginRecording() {
     setPttLed("red");
     setPressedAnimation(true);
     renderCountdown(MAX_RECORDING_MS);
-    void playRadioCue("start");
     updateMeter();
     ticker = window.setInterval(() => {
       if (recording) renderCountdown(Math.max(0, MAX_RECORDING_MS - (performance.now() - recordingStartedAt)));
@@ -1507,6 +1510,7 @@ function openLocalProfilePhoto() {
 function setupWaveformUnlock() {
   const onFirstInteraction = () => {
     void unlockAudio();
+    void unlockRadioAudio();
     document.removeEventListener("pointerdown", onFirstInteraction, true);
     document.removeEventListener("keydown", onFirstInteraction, true);
   };
@@ -1521,6 +1525,7 @@ pttButton.addEventListener("pointerdown", (event) => {
   pressStartedY = event.clientY;
   pressed = true;
   setPressedAnimation(true);
+  if (!recording && !starting) void playRadioCue("start");
   void beginRecording();
 });
 pttButton.addEventListener("pointermove", maybeLockFromGesture);
@@ -1532,6 +1537,7 @@ pttButton.addEventListener("keydown", (event) => {
   event.preventDefault();
   pressed = true;
   setPressedAnimation(true);
+  if (!recording && !starting) void playRadioCue("start");
   void beginRecording();
 });
 pttButton.addEventListener("keyup", (event) => {

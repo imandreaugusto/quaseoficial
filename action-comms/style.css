@@ -1,8 +1,8 @@
 :root {
-  color-scheme: dark;
+  color-scheme: normal;
   font-family: "Space Grotesk", sans-serif;
   color: #e9ebdf;
-  background: #10130f;
+  background: transparent;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --panel: #191e17;
@@ -22,10 +22,12 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(ellipse at 50% 30%, rgba(84, 105, 55, 0.13), transparent 48%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.018) 25%, transparent 25%) 0 0 / 8px 8px,
-    #10130f;
+  background: transparent;
+}
+
+.app-shell,
+.channel-modal {
+  color-scheme: dark;
 }
 
 button,
@@ -592,9 +594,7 @@ h2 {
 }
 
 body {
-  background:
-    radial-gradient(ellipse at 50% 20%, rgba(119, 137, 92, 0.15), transparent 50%),
-    #111713;
+  background: transparent;
 }
 
 .app-shell {
@@ -1698,9 +1698,7 @@ body {
   display: block;
   min-width: 320px;
   min-height: 100svh;
-  background:
-    radial-gradient(ellipse at 50% 30%, rgba(86, 116, 87, 0.12), transparent 48%),
-    #0b0e0c;
+  background: transparent;
 }
 
 .app-shell {
@@ -2391,5 +2389,310 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .presence-thumb {
     transition-duration: 0.01ms;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell {
+  height: 100%;
+  min-height: 0;
+  justify-content: center;
+  padding: clamp(6px, 1.2svh, 12px) 0;
+  overflow: hidden;
+}
+
+.topbar {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+}
+
+.radio-device {
+  min-height: 0;
+  height: auto;
+  max-height: 100%;
+  flex: 0 1 auto;
+  gap: clamp(4px, 0.8svh, 9px);
+  padding: clamp(8px, 1.8svh, 16px) clamp(10px, 4vw, 24px);
+}
+
+.profile-bar,
+.tab-bar,
+.contact-list,
+.friend-search,
+.notice,
+.app-footer {
+  flex-shrink: 0;
+}
+
+.contact-list {
+  min-height: clamp(26px, 4.5svh, 36px);
+  max-height: clamp(30px, 8svh, 56px);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.friend-search {
+  margin: 0;
+}
+
+.lcd-display {
+  min-height: 0;
+  height: clamp(140px, 26svh, 200px);
+  max-height: 30svh;
+  flex: 0 1 auto;
+  gap: clamp(4px, 0.8svh, 9px);
+  overflow: hidden;
+  padding: clamp(7px, 1.3svh, 14px);
+}
+
+.ptt-section {
+  flex: 0 0 auto;
+  gap: clamp(2px, 0.5svh, 5px);
+}
+
+.ptt-control-row {
+  min-height: clamp(100px, 22svh, 168px);
+  flex: 0 0 auto;
+}
+
+.ptt-button {
+  width: clamp(100px, 22svh, 168px);
+  height: clamp(100px, 22svh, 168px);
+  flex-basis: clamp(100px, 22svh, 168px);
+}
+
+.ptt-center {
+  width: clamp(78px, 18svh, 132px);
+  height: clamp(78px, 18svh, 132px);
+}
+
+.notice {
+  max-height: 2.6em;
+  margin: 4px 0 0;
+  overflow: hidden;
+  font-size: clamp(7px, 1.1svh, 10px);
+  line-height: 1.3;
+}
+
+.app-footer {
+  margin-top: 4px;
+  font-size: 8px;
+}
+
+@media (max-height: 700px) {
+  .notice,
+  .app-footer {
+    display: none;
+  }
+
+  .app-shell {
+    padding: 6px 0;
+  }
+
+  .radio-device {
+    gap: 4px;
+    padding: clamp(7px, 1.4svh, 12px) clamp(10px, 4vw, 20px);
+  }
+
+  .profile-avatar {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  .tab-button {
+    padding: 5px 8px;
+  }
+
+  .contact-list {
+    min-height: 28px;
+    max-height: 32px;
+  }
+
+  .friend-search {
+    min-height: 26px;
+  }
+
+  .lcd-display {
+    gap: 3px;
+    padding: 6px;
+  }
+
+  .lcd-avatar {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .lcd-channel {
+    font-size: 15px;
+  }
+
+  .lcd-location {
+    font-size: 10px;
+  }
+
+  .call-alert {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .listening-indicator {
+    padding: 4px 8px;
+    font-size: 9px;
+  }
+
+  .message-player {
+    min-height: 44px;
+    padding: 5px;
+  }
+
+  .play-button {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .ptt-section {
+    gap: 2px;
+  }
+
+  .ptt-status-row {
+    display: none;
+  }
+
+  .ptt-control-row {
+    min-height: clamp(96px, 18svh, 132px);
+  }
+
+  .ptt-button {
+    width: clamp(96px, 18svh, 132px);
+    height: clamp(96px, 18svh, 132px);
+    flex-basis: clamp(96px, 18svh, 132px);
+  }
+
+  .ptt-center {
+    width: clamp(74px, 15svh, 102px);
+    height: clamp(74px, 15svh, 102px);
+  }
+}
+
+@media (max-height: 560px) {
+  .topbar,
+  .notice,
+  .app-footer {
+    display: none;
+  }
+
+  .app-shell {
+    width: min(100% - 12px, 420px);
+    padding: 4px 0;
+  }
+
+  .radio-device {
+    gap: 3px;
+    padding: 6px;
+  }
+
+  .profile-avatar {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .status-phrase {
+    font-size: 10px;
+  }
+
+  .tab-bar {
+    padding: 2px;
+  }
+
+  .tab-button {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .contact-list {
+    min-height: 24px;
+    max-height: 30px;
+  }
+
+  .friend-search {
+    min-height: 24px;
+  }
+
+  .lcd-display {
+    gap: 3px;
+    padding: 5px;
+  }
+
+  .lcd-avatar {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .lcd-channel {
+    font-size: 14px;
+  }
+
+  .lcd-location {
+    font-size: 9px;
+  }
+
+  .call-alert {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+
+  .listening-indicator,
+  .clip-age,
+  .ptt-status-row {
+    display: none;
+  }
+
+  .message-player {
+    min-height: 38px;
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .play-button {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+
+  .ptt-section {
+    gap: 2px;
+  }
+
+  .ptt-control-row {
+    min-height: clamp(88px, 20svh, 108px);
+  }
+
+  .ptt-button {
+    width: clamp(88px, 20svh, 108px);
+    height: clamp(88px, 20svh, 108px);
+    flex-basis: clamp(88px, 20svh, 108px);
+  }
+
+  .ptt-center {
+    width: clamp(68px, 15svh, 84px);
+    height: clamp(68px, 15svh, 84px);
+  }
+
+  .ptt-hint {
+    font-size: 7px;
   }
 }

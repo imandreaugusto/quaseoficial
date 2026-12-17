@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Plane, ShieldCheck, Volume2, X } from 'lucide-react';
+import { ArrowRight, Check, Compass, Globe, MapPin, Plane, ShieldCheck, Volume2, X } from 'lucide-react';
 import gsap from 'gsap';
 import visaInterviewData from '../../data/visaInterviewData.json';
 import { lookupDictionary } from '../../lib/translator';
@@ -149,43 +149,65 @@ function DigitalPassport({
   const initials = playerName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#d6c69d]/60 bg-[#e8dfc9] p-3 text-slate-900 shadow-inner sm:p-4">
-      <div className="flex items-center justify-between border-b border-slate-900/15 pb-2">
-        <div>
-          <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-700">Brazilian in Action</p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Passaporte digital · treinamento</p>
+    <div className="relative isolate overflow-hidden rounded-3xl border border-amber-100/35 bg-gradient-to-br from-[#0c1a2e] via-[#173353] to-[#0a1525] p-4 text-white shadow-[0_18px_48px_rgba(0,0,0,0.35)] sm:p-5">
+      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(244,211,142,0.16),transparent_48%)]" />
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-100/70 to-transparent" />
+      <Globe className="pointer-events-none absolute -right-7 top-8 h-40 w-40 text-amber-100/[0.08]" strokeWidth={0.7} aria-hidden="true" />
+      <div className="relative">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-100/30 bg-amber-100/10 text-amber-100">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-amber-50/90">Brazilian in Action</p>
+              <p className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/60">Passaporte digital · treinamento</p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full border border-amber-100/30 bg-amber-100/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-wider text-amber-50">
+            Simulação
+          </span>
         </div>
-      </div>
-      <div className="mt-3 grid grid-cols-[3.5rem_1fr] items-center gap-3 sm:grid-cols-[4.25rem_1fr_auto]">
-        <div className="flex aspect-[0.78] items-center justify-center overflow-hidden border border-slate-700/30 bg-[#cfc5ad] text-sm font-black text-slate-700">
-          {profile.photoUrl && !photoFailed ? (
-            <img
-              src={profile.photoUrl}
-              alt={`Foto de ${playerName}`}
-              className="h-full w-full object-cover"
-              onError={() => setPhotoFailed(true)}
-            />
-          ) : initials}
-        </div>
-        <div className="min-w-0">
-          <p className="text-[8px] font-bold uppercase tracking-wider text-slate-500">Traveler</p>
-          <p className="break-words text-sm font-black uppercase leading-tight">{playerName}</p>
-          <p className="mt-1 text-[9px] font-semibold text-slate-600">
-            {profile.city || profile.country
-              ? [profile.city, profile.country].filter(Boolean).join(', ')
-              : 'Brazil · Brazilian in Action'}
-          </p>
-          <p className="mt-1 text-[8px] font-bold uppercase tracking-wider text-slate-500">First destination · New York City</p>
+        <div className="my-4 border-t border-amber-100/15" />
+        <div className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[5.25rem_minmax(0,1fr)]">
+          <div className="relative aspect-[0.78] overflow-hidden rounded-xl border border-amber-100/55 bg-slate-800 text-sm font-black text-amber-50 shadow-lg">
+            {profile.photoUrl && !photoFailed ? (
+              <img
+                src={profile.photoUrl}
+                alt={`Foto de ${playerName}`}
+                className="h-full w-full object-cover"
+                onError={() => setPhotoFailed(true)}
+              />
+            ) : (
+              <span className="flex h-full items-center justify-center bg-gradient-to-br from-slate-700 to-slate-950">{initials}</span>
+            )}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-lg border border-white/15" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[8px] font-black uppercase tracking-[0.18em] text-amber-100/70">Viajante · Brasil</p>
+            <p className="mt-1 break-words text-base font-black uppercase leading-tight sm:text-lg">{playerName}</p>
+            <p className="mt-1 truncate text-[10px] font-medium text-white/65">
+              {profile.city || profile.country
+                ? [profile.city, profile.country].filter(Boolean).join(', ')
+                : 'Brazil · Brazilian in Action'}
+            </p>
+            <p className="mt-3 inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wide text-sky-100">
+              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+              Próximo destino · New York City
+            </p>
+          </div>
         </div>
         {(visaApproved || admitted) && (
-          <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:max-w-44 sm:justify-end">
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-amber-100/15 pt-3">
             {visaApproved && (
-              <span data-passport-stamp="visa" className="rotate-[-5deg] rounded border-2 border-emerald-800/75 px-2 py-1 text-[8px] font-black uppercase leading-tight text-emerald-800">
+              <span data-passport-stamp="visa" className="inline-flex rotate-[-4deg] items-center gap-1.5 rounded-lg border border-emerald-200/50 bg-emerald-300/10 px-2.5 py-1.5 text-[8px] font-black uppercase leading-tight text-emerald-100">
+                <Check className="h-3 w-3" aria-hidden="true" />
                 U.S. Visa B1/B2 · Training Only
               </span>
             )}
             {admitted && (
-              <span data-passport-stamp="admission" className="rotate-[3deg] rounded border-2 border-emerald-800/75 px-2 py-1 text-[8px] font-black uppercase leading-tight text-emerald-800">
+              <span data-passport-stamp="admission" className="inline-flex rotate-[3deg] items-center gap-1.5 rounded-lg border border-emerald-200/50 bg-emerald-300/10 px-2.5 py-1.5 text-[8px] font-black uppercase leading-tight text-emerald-100">
+                <Check className="h-3 w-3" aria-hidden="true" />
                 Admitted · JFK · Training Only
               </span>
             )}
@@ -466,134 +488,188 @@ export default function VisaOnboardingModal({ profile, onSave, onBeginArrival, o
     : phase === 'interview' || phase === 'approved'
       ? '2 · Consular Interview'
       : '3 · JFK Airport';
+  const journeyStep = phase === 'ds160'
+    ? 0
+    : phase === 'interview' || phase === 'approved'
+      ? 1
+      : 2;
   const passportVisaVisible = visaApproved || phase === 'flight' || phase === 'immigration';
 
   return (
-    <div ref={overlayRef} className="absolute inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/85 p-3 text-white sm:p-6">
+    <div ref={overlayRef} className="absolute inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/85 p-2 text-white sm:p-6">
       <section
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Primeira entrada nos Estados Unidos · treinamento, não é documento oficial"
-        className="my-auto w-full max-w-2xl rounded-3xl border border-white/15 bg-slate-950/90 p-4 shadow-[0_20px_80px_rgba(0,0,0,0.65)] backdrop-blur-[8px] sm:p-6"
+        aria-label="Simulação de passaporte e viagem pelos Estados Unidos · treinamento, não oficial"
+        className="my-auto w-full max-w-4xl rounded-3xl border border-white/15 bg-slate-950/90 p-3 shadow-[0_20px_80px_rgba(0,0,0,0.65)] backdrop-blur-[8px] sm:p-5"
       >
-        <header className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className={glass.label}>Action Street · experiência de aprendizagem</p>
-            <h1 className="mt-1 text-lg font-black leading-tight sm:text-2xl">Sua primeira entrada nos Estados Unidos</h1>
-          </div>
-          <div className="flex shrink-0 items-start gap-2">
-            <span className="rounded-full border border-amber-200/30 bg-amber-300/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-wider text-amber-100 sm:text-[9px]">
-              Treinamento · não é documento oficial
-            </span>
-            {onExit && (
-              <button type="button" onClick={onExit} aria-label="Voltar ao lobby" title="Voltar ao lobby" className={glass.iconButton}>
-                <X className="h-4 w-4" />
-              </button>
-            )}
+        <header className="relative mb-4 min-h-48 overflow-hidden rounded-3xl border border-white/15 bg-slate-900 sm:min-h-52">
+          <img
+            src={`${import.meta.env.BASE_URL}backgrounds/times-square-ny-1920.jpg`}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+            fetchPriority="high"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#07111f] via-[#07111f]/85 to-[#07111f]/35" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#07111f]/90 via-transparent to-[#07111f]/20" />
+          <div className="relative flex min-h-48 flex-col justify-between gap-5 p-4 sm:min-h-52 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/35 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.16em] text-sky-50 backdrop-blur-sm">
+                <Compass className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
+                Action Street · simulação educativa
+              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="inline-flex rounded-full border border-amber-200/35 bg-slate-950/45 px-2 py-1.5 text-[7px] font-black uppercase tracking-wide text-amber-100 backdrop-blur-sm sm:px-3 sm:text-[8px] sm:tracking-wider">
+                  Simulação · não oficial
+                </span>
+                {onExit && (
+                  <button type="button" onClick={onExit} aria-label="Voltar ao lobby" title="Voltar ao lobby" className={`${glass.iconButton} !bg-slate-950/55 backdrop-blur-sm`}>
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="max-w-2xl">
+              <h1 className="text-2xl font-black leading-tight text-white drop-shadow-lg sm:text-3xl">Sua viagem pelos EUA começa aqui</h1>
+              <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/85 drop-shadow sm:text-sm">
+                Monte seu passaporte digital de treinamento e simule uma viagem pelos EUA, do formulário à chegada, praticando inglês.
+              </p>
+            </div>
           </div>
         </header>
 
-        <div ref={passportRef} className="mb-4">
-          <DigitalPassport
-            profile={profile}
-            visaApproved={passportVisaVisible}
-            admitted={admitted}
-          />
-        </div>
-
-        <div className="mb-4 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-white/55" aria-label={`Etapa atual: ${phaseLabel}`}>
-          <span className={phase === 'ds160' ? 'text-sky-200' : ''}>DS-160</span>
-          <span aria-hidden="true">·</span>
-          <span className={phase === 'interview' || phase === 'approved' ? 'text-sky-200' : ''}>Consulado</span>
-          <span aria-hidden="true">·</span>
-          <span className={phase === 'flight' || phase === 'immigration' ? 'text-sky-200' : ''}>JFK</span>
-        </div>
-
-        {phase === 'ds160' && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-sky-200" aria-hidden="true" />
-              <h2 className="text-sm font-black">{visaInterviewData.ds160.title}</h2>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="space-y-3">
+            <div ref={passportRef}>
+              <DigitalPassport
+                profile={profile}
+                visaApproved={passportVisaVisible}
+                admitted={admitted}
+              />
             </div>
 
-            <fieldset>
-              <legend className="mb-2 text-xs font-bold text-white/80">{visaInterviewData.ds160.purposeLabel}</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {visaInterviewData.ds160.purposeOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={purpose === option.value}
-                    onClick={() => {
-                      if (option.value === 'tourism' || option.value === 'business') setPurpose(option.value);
-                      setShowDs160Confirmation(false);
-                    }}
-                    className={`rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition ${
-                      purpose === option.value ? 'border-sky-200/70 bg-sky-400/15 text-white' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Etapa atual: ${phaseLabel}`}>
+              {['DS-160', 'Consulado', 'JFK'].map((label, index) => {
+                const complete = index < journeyStep;
+                const active = index === journeyStep;
+                return (
+                  <div
+                    key={label}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-[9px] font-black uppercase tracking-wider transition-colors sm:px-3 sm:text-[10px] ${
+                      active
+                        ? 'border-sky-200/35 bg-sky-300/10 text-sky-50'
+                        : complete
+                          ? 'border-emerald-200/20 bg-emerald-300/[0.06] text-emerald-100/80'
+                          : 'border-white/10 bg-white/[0.03] text-white/40'
                     }`}
                   >
-                    {option.label} <span className="ml-1 text-[10px] text-white/55">{option.visaClass}</span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] ${
+                      active ? 'bg-sky-200/20 text-sky-100' : complete ? 'bg-emerald-200/15 text-emerald-100' : 'bg-white/10 text-white/45'
+                    }`}>
+                      {complete ? <Check className="h-3 w-3" aria-hidden="true" /> : index + 1}
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
-            <fieldset>
-              <legend className="mb-2 text-xs font-bold text-white/80">{visaInterviewData.ds160.stayLabel}</legend>
-              <div className="grid grid-cols-3 gap-2">
-                {visaInterviewData.ds160.stayOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={intendedStay === option.value}
-                    onClick={() => {
-                      if (option.value === '10-days' || option.value === '2-weeks' || option.value === '1-month') setIntendedStay(option.value);
-                      setShowDs160Confirmation(false);
-                    }}
-                    className={`rounded-xl border px-2 py-2.5 text-xs font-bold transition sm:text-sm ${
-                      intendedStay === option.value ? 'border-sky-200/70 bg-sky-400/15 text-white' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+          <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
+            {phase === 'ds160' && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-200/20 bg-sky-300/10">
+                    <ShieldCheck className="h-4 w-4 text-sky-100" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className={glass.label}>Etapa 1 · formulário</p>
+                    <h2 className="text-sm font-black">{visaInterviewData.ds160.title}</h2>
+                  </div>
+                </div>
 
-            <fieldset>
-              <legend className="mb-2 text-xs font-bold text-white/80">{visaInterviewData.ds160.destinationLabel}</legend>
-              <button
-                type="button"
-                aria-pressed={destinationSelected}
-                onClick={() => {
-                  setDestinationSelected(true);
-                  setShowDs160Confirmation(false);
-                }}
-                className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition ${
-                  destinationSelected ? 'border-sky-200/70 bg-sky-400/15 text-white' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
-                }`}
-              >
-                <span>{visaInterviewData.ds160.destination.label} <span className="text-xs font-medium text-white/55">· {visaInterviewData.ds160.destination.country}</span></span>
-                <span className="rounded-full border border-emerald-200/30 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-100">Desbloqueada</span>
-              </button>
-            </fieldset>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <fieldset className="rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
+                    <legend className="mb-2 text-xs font-bold text-white/80">{visaInterviewData.ds160.purposeLabel}</legend>
+                    <div className="grid gap-2">
+                      {visaInterviewData.ds160.purposeOptions.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={purpose === option.value}
+                          onClick={() => {
+                            if (option.value === 'tourism' || option.value === 'business') setPurpose(option.value);
+                            setShowDs160Confirmation(false);
+                          }}
+                          className={`rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition hover:-translate-y-0.5 ${
+                            purpose === option.value ? 'border-sky-200/70 bg-sky-400/15 text-white shadow-[0_8px_24px_rgba(56,189,248,0.08)]' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          {option.label} <span className="ml-1 text-[10px] text-white/55">{option.visaClass}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
 
-            {showDs160Confirmation && (
-              <div className="rounded-xl border border-emerald-200/25 bg-emerald-300/10 px-3 py-2.5 text-xs font-bold leading-relaxed text-emerald-100" role="status">
-                {visaInterviewData.ds160.confirmation}
-              </div>
-            )}
-            <p className="text-[10px] leading-relaxed text-white/45">Exercício de idioma. Nenhuma solicitação oficial, taxa ou coleta biométrica é realizada.</p>
-            {!hasForm && (
-              <p className="rounded-xl border border-sky-200/15 bg-sky-300/10 px-3 py-2 text-xs leading-relaxed text-sky-100" role="status">
-                Para continuar, selecione: finalidade da viagem, tempo de permanência e destino.
-              </p>
-            )}
-            <button type="button" onClick={confirmDs160} disabled={!hasForm} className={`w-full ${glass.primaryButton}`}>
-              {showDs160Confirmation ? 'Ir para a entrevista consular' : 'Confirmar DS-160'}
-              {showDs160Confirmation ? <ArrowRight className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-            </button>
+                  <fieldset className="rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
+                    <legend className="mb-2 text-xs font-bold text-white/80">{visaInterviewData.ds160.stayLabel}</legend>
+                    <div className="grid gap-2">
+                      {visaInterviewData.ds160.stayOptions.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={intendedStay === option.value}
+                          onClick={() => {
+                            if (option.value === '10-days' || option.value === '2-weeks' || option.value === '1-month') setIntendedStay(option.value);
+                            setShowDs160Confirmation(false);
+                          }}
+                          className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition hover:-translate-y-0.5 sm:text-sm ${
+                            intendedStay === option.value ? 'border-sky-200/70 bg-sky-400/15 text-white shadow-[0_8px_24px_rgba(56,189,248,0.08)]' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <fieldset className="rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:col-span-2 sm:p-4">
+                    <legend className="mb-2 text-xs font-bold text-white/80">{visaInterviewData.ds160.destinationLabel}</legend>
+                    <button
+                      type="button"
+                      aria-pressed={destinationSelected}
+                      onClick={() => {
+                        setDestinationSelected(true);
+                        setShowDs160Confirmation(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition ${
+                        destinationSelected ? 'border-sky-200/70 bg-sky-400/15 text-white' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+                      }`}
+                    >
+                      <span>{visaInterviewData.ds160.destination.label} <span className="text-xs font-medium text-white/55">· {visaInterviewData.ds160.destination.country}</span></span>
+                      <span className="rounded-full border border-emerald-200/30 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-100">Desbloqueada</span>
+                    </button>
+                  </fieldset>
+                </div>
+
+                {showDs160Confirmation && (
+                  <div className="rounded-xl border border-emerald-200/25 bg-emerald-300/10 px-3 py-2.5 text-xs font-bold leading-relaxed text-emerald-100" role="status">
+                    {visaInterviewData.ds160.confirmation}
+                  </div>
+                )}
+                <p className="text-[10px] leading-relaxed text-white/45">Exercício de idioma. Nenhuma solicitação oficial, taxa ou coleta biométrica é realizada.</p>
+                {!hasForm && (
+                  <p className="rounded-xl border border-sky-200/15 bg-sky-300/10 px-3 py-2 text-xs leading-relaxed text-sky-100" role="status">
+                    Para continuar, selecione: finalidade da viagem, tempo de permanência e destino.
+                  </p>
+                )}
+                <button type="button" onClick={confirmDs160} disabled={!hasForm} className={`w-full ${glass.primaryButton}`}>
+                  {showDs160Confirmation ? 'Ir para a entrevista consular' : 'Confirmar DS-160'}
+                  {showDs160Confirmation ? <ArrowRight className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                </button>
           </div>
         )}
 
@@ -748,6 +824,8 @@ export default function VisaOnboardingModal({ profile, onSave, onBeginArrival, o
             {storageError && <p className="text-xs leading-relaxed text-rose-200" role="alert">{storageError}</p>}
           </div>
         )}
+          </div>
+        </div>
       </section>
     </div>
   );

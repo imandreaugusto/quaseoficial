@@ -1,9 +1,28 @@
-import type { Mission, MissionStep } from '../../types/actionStreet';
+import type { City, Mission, MissionStep } from '../../types/actionStreet';
 
 export interface MissionState {
   currentStep: number;
   completed: boolean;
   allCorrect: boolean;
+}
+
+export function getNextMissionDestinations(
+  cities: readonly City[],
+  unlockedCityIds: readonly string[],
+  completedMissionIds: readonly string[],
+  currentCityId: string,
+): { available?: City; locked?: City } {
+  const currentIndex = cities.findIndex((city) => city.id === currentCityId);
+  const orderedCities = currentIndex < 0
+    ? [...cities]
+    : [...cities.slice(currentIndex + 1), ...cities.slice(0, currentIndex)];
+  const unlocked = new Set(unlockedCityIds);
+  const completed = new Set(completedMissionIds);
+
+  return {
+    available: orderedCities.find((city) => unlocked.has(city.id) && !completed.has(city.mission.id)),
+    locked: orderedCities.find((city) => !unlocked.has(city.id)),
+  };
 }
 
 export function shuffleMissionOptions<T extends { isCorrect: boolean }>(

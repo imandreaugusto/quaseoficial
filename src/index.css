@@ -570,29 +570,350 @@ input, textarea, select {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 24px rgba(255, 255, 255, 0.16);
 }
 
+.background-slideshow-crossfade {
+  transition: opacity 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.readclub-shell {
+  isolation: isolate;
+}
+
 .readclub-library-panel {
+  --readclub-gold: #dfc28f;
   position: relative;
   isolation: isolate;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
+  background: linear-gradient(155deg, rgba(13, 23, 29, 0.96), rgba(13, 20, 24, 0.92));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32), inset 0 1px rgba(255, 255, 255, 0.06);
+  text-shadow: none;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
 }
 
 .readclub-library-panel::before {
-  content: '';
-  position: absolute;
-  top: -1rem;
-  left: -1rem;
-  right: -1rem;
-  height: min(48rem, 92vh);
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.3) 10%, rgba(0, 0, 0, 0.68) 30%, rgba(0, 0, 0, 0.3) 58%, transparent 100%);
-  filter: blur(18px);
-  opacity: 0.82;
+  content: none;
 }
 
 .readclub-library-panel > * {
   position: relative;
   z-index: 1;
+}
+
+.readclub-library-mark,
+.readclub-welcome__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(223, 194, 143, 0.24);
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(223, 194, 143, 0.16), rgba(223, 194, 143, 0.06));
+  color: #ead2a4;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.readclub-eyebrow {
+  margin: 0;
+  color: #cbb58d;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.readclub-library-title {
+  margin: 3px 0 0;
+  color: #f3efe7;
+  font-family: "Crimson Pro", "Lora", Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.readclub-library-count {
+  display: grid;
+  min-width: 34px;
+  height: 30px;
+  place-items: center;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(244, 239, 228, 0.8);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.readclub-level-pill {
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(238, 239, 235, 0.7);
+}
+
+.readclub-level-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(223, 194, 143, 0.35);
+  background: rgba(223, 194, 143, 0.1);
+  color: #f1e7d4;
+}
+
+.readclub-level-pill.is-selected {
+  border-color: rgba(223, 194, 143, 0.46);
+  background: linear-gradient(135deg, rgba(223, 194, 143, 0.2), rgba(223, 194, 143, 0.1));
+  color: #f4dfb6;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.readclub-search-wrap {
+  color: rgba(238, 239, 235, 0.5);
+}
+
+.readclub-search-input {
+  min-height: 40px;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(3, 10, 14, 0.36);
+  color: #f3efe7;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.readclub-search-input::placeholder {
+  color: rgba(234, 237, 232, 0.4);
+}
+
+.readclub-search-input:focus {
+  border-color: rgba(223, 194, 143, 0.48);
+  background: rgba(3, 10, 14, 0.54);
+  box-shadow: 0 0 0 3px rgba(223, 194, 143, 0.09);
+}
+
+.readclub-add-button {
+  border-color: rgba(223, 194, 143, 0.45);
+  background: linear-gradient(135deg, #ddc18f, #b99763);
+  color: #201b14;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+}
+
+.readclub-add-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 235, 194, 0.8);
+  background: linear-gradient(135deg, #ead3a8, #c8a572);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.26);
+}
+
+.readclub-progress-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.045);
+}
+
+.readclub-progress-value {
+  color: #d6bd8f;
+}
+
+.readclub-progress-bar {
+  background: linear-gradient(90deg, #d6b77c, #9fbd9e);
+  box-shadow: 0 0 12px rgba(214, 183, 124, 0.28);
+}
+
+.readclub-read-filter {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(239, 240, 235, 0.55);
+}
+
+.readclub-read-filter:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f3efe7;
+}
+
+.readclub-read-filter.is-selected {
+  border-color: rgba(180, 207, 183, 0.3);
+  background: rgba(119, 158, 131, 0.18);
+  color: #d9e8d8;
+}
+
+.readclub-list-summary {
+  color: rgba(234, 237, 232, 0.48);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.readclub-category {
+  border-color: rgba(255, 255, 255, 0.075);
+  background: rgba(3, 10, 14, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+
+.readclub-category:hover {
+  border-color: rgba(223, 194, 143, 0.2);
+  background: rgba(3, 10, 14, 0.34);
+}
+
+.readclub-category__toggle {
+  color: rgba(246, 242, 233, 0.88);
+}
+
+.readclub-category__toggle:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.readclub-category__icon {
+  color: #d6bd8f;
+}
+
+.readclub-category__count {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(241, 238, 229, 0.75);
+}
+
+.readclub-category__content {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.readclub-book-row {
+  border-color: rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.readclub-book-row:hover {
+  transform: translateY(-1px);
+  border-color: rgba(223, 194, 143, 0.19);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.readclub-book-title {
+  color: #f2f0e8;
+  transition: color 160ms ease;
+}
+
+.readclub-book-title:hover {
+  color: #ead2a4;
+}
+
+.readclub-book-title.is-read {
+  color: rgba(226, 228, 220, 0.56);
+}
+
+.readclub-book-level {
+  border-color: rgba(223, 194, 143, 0.22);
+  background: rgba(223, 194, 143, 0.1);
+  color: #e4d1aa;
+}
+
+.readclub-session-add {
+  color: #cfb17d;
+  transition: color 160ms ease;
+}
+
+.readclub-session-add:hover {
+  color: #f0d7a4;
+}
+
+.readclub-welcome {
+  overflow: auto;
+}
+
+.readclub-welcome__content {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: min(100%, 42rem);
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: clamp(24px, 5vw, 52px);
+}
+
+.readclub-welcome__content::before {
+  position: absolute;
+  z-index: -1;
+  width: min(34rem, 90vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(205, 176, 125, 0.13), rgba(205, 176, 125, 0.035) 44%, transparent 72%);
+  content: '';
+  pointer-events: none;
+}
+
+.readclub-welcome__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 17px;
+}
+
+.readclub-welcome__brand {
+  margin: 2px 0 0;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.32));
+}
+
+.readclub-welcome__eyebrow {
+  color: #e1c89b;
+  text-align: center;
+}
+
+.readclub-welcome__content h2 {
+  max-width: 14ch;
+  margin: 0;
+  color: #f7f1e7;
+  font-family: "Crimson Pro", "Lora", Georgia, serif;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-wrap: balance;
+  text-shadow: 0 3px 20px rgba(0, 0, 0, 0.36);
+}
+
+.readclub-welcome__copy {
+  max-width: 34rem;
+  margin: 0;
+  color: rgba(243, 241, 234, 0.76);
+  font-size: clamp(0.82rem, 1.2vw, 0.95rem);
+  line-height: 1.8;
+  text-wrap: balance;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.48);
+}
+
+.readclub-welcome__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  color: rgba(236, 218, 183, 0.78);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.readclub-welcome__footer i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(236, 218, 183, 0.72);
+}
+
+.readclub-reader-toolbar > div {
+  filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.14));
+}
+
+@media (max-width: 767px) {
+  .readclub-shell--library .readclub-workspace {
+    display: none;
+  }
+
+  .readclub-shell--library .readclub-library-panel {
+    max-width: 100%;
+  }
+
+  .readclub-shell--reading {
+    gap: 0;
+    padding-inline: 0;
+    padding-bottom: 0;
+  }
 }
 
 .cinematic-copy {
