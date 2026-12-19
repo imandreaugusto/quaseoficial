@@ -439,7 +439,7 @@ async function startServer() {
     };
   };
 
-  const allowedOrigins = new Set([
+  const allowedOrigins = new Set(['https://brazilianinaction.com', 'https://www.brazilianinaction.com', 'https://brazilian-in-action-i036.onrender.com',
     'https://imandreaugusto.github.io',
     'http://localhost:5173',
     'http://localhost:3000'
