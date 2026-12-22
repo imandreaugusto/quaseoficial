@@ -55,6 +55,8 @@ Para receber feedback dos alunos, execute tambem [`supabase/enable_student_feedb
 
 Para atualizar os cupons de degustacao para dois dias e limitar cada conta a um unico resgate, execute [`supabase/trial_coupon_two_day_single_use.sql`](./supabase/trial_coupon_two_day_single_use.sql) no SQL Editor.
 
+Para oferecer 48 horas gratuitas a novos alunos, execute uma vez [`supabase/automatic_48_hour_trial.sql`](./supabase/automatic_48_hour_trial.sql) no SQL Editor do Supabase. A ativacao exige e-mail confirmado, e cada conta pode usar o teste uma unica vez; nao ha cobranca automatica.
+
 Para habilitar o perfil persistente solicitado aos assinantes, execute uma vez [`supabase/student_onboarding_profile.sql`](./supabase/student_onboarding_profile.sql) no SQL Editor do Supabase.
 
 Para habilitar o ranking semanal dos jogos, execute uma vez [`supabase/brazilian_games.sql`](./supabase/brazilian_games.sql) no SQL Editor do Supabase. O script cria a tabela de pontuacoes e a funcao usada para calcular o ranking; sem essa instalacao, os jogos continuam funcionando, mas as pontuacoes nao podem ser sincronizadas.

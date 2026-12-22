@@ -61,7 +61,7 @@ import {
   syncStudentProgressToSupabase,
 } from './utils/supabaseClient';
 import { setNotificationSoundsEnabled } from './lib/menuSounds';
-import { Eye, EyeOff } from 'lucide-react';
+import { Clock3, Eye, EyeOff } from 'lucide-react';
 import {
   getSupabaseClient,
   getSubscriptionStatusFromSupabase,
@@ -190,6 +190,7 @@ export default function App() {
   // SAAS Authentication & Access Control States
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isBooting, setIsBooting] = useState(true);
+  const [trialClockNow, setTrialClockNow] = useState(Date.now());
   const [cloudSaveStatus, setCloudSaveStatus] = useState<'saving' | 'saved' | 'error' | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [currentApp, setCurrentApp] = useState<string>(getRequestedStartupApp);
@@ -1203,6 +1204,16 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (
+      !currentUser?.trial_started_at ||
+      currentUser.status !== 'active' ||
+      currentUser.last_payment_id
+    ) return;
+    const intervalId = window.setInterval(() => setTrialClockNow(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, [currentUser?.trial_started_at, currentUser?.status, currentUser?.last_payment_id]);
+
+  useEffect(() => {
     if (!currentUser || (currentUser.role === 'admin' && isAuthorizedCeoEmail(currentUser.email || ''))) return;
     if (isAccessExpired(currentUser)) {
       const expiredUser: UserProfile = {
@@ -1213,7 +1224,7 @@ export default function App() {
       setCurrentUser(expiredUser);
       localStorage.setItem('bia_current_user', JSON.stringify(expiredUser));
     }
-  }, [currentUser]);
+  }, [currentUser, trialClockNow]);
 
   const hydrateUserWithCloudSubscription = async (profile: UserProfile): Promise<UserProfile> => {
     const normalizedEmail = profile.email.trim().toLowerCase();
@@ -1272,6 +1283,8 @@ export default function App() {
       ...partnerAccessFields,
       status: subscription.status,
       data_expiracao: subscription.subscription_expires_at || null,
+      trial_started_at: subscription.trial_started_at || null,
+      last_payment_id: subscription.last_payment_id || null,
       updated_at: new Date().toISOString()
     };
 
@@ -1349,6 +1362,16 @@ export default function App() {
   const isStudent = currentUser?.role === 'student' || !isAdmin;
   const isSubscriptionActive = isAdmin || currentUser?.partner_access_active === true ||
     (currentUser?.status === 'active' && !isAccessExpired(currentUser));
+  const trialExpiresAt = currentUser?.trial_started_at && currentUser.data_expiracao
+    ? new Date(currentUser.data_expiracao).getTime()
+    : null;
+  const trialRemainingMs = trialExpiresAt === null ? 0 : Math.max(0, trialExpiresAt - trialClockNow);
+  const isActiveTrial = Boolean(
+    currentUser?.trial_started_at &&
+    !currentUser.last_payment_id &&
+    isSubscriptionActive &&
+    trialRemainingMs > 0
+  );
   useEffect(() => {
     const authUserId = currentUser?.auth_user_id;
     if (!authUserId || isAdmin) return;
@@ -1652,6 +1675,16 @@ export default function App() {
             isOpen={isAuthModalOpen || !currentUser}
             onAuthSuccess={handleAuthSuccess}
           />
+
+          {currentUser && isActiveTrial && (
+            <div className="fixed right-4 top-20 z-[4000] flex items-center gap-2 rounded-xl border border-amber-300/30 bg-neutral-950/90 px-3 py-2 text-xs font-bold text-amber-100 shadow-xl backdrop-blur">
+              <Clock3 size={15} className="text-amber-300" />
+              <span>
+                Teste gratuito: {Math.floor(trialRemainingMs / 3_600_000)}h{' '}
+                {Math.floor((trialRemainingMs % 3_600_000) / 60_000)}min restantes
+              </span>
+            </div>
+          )}
 
           {currentUser && isSubscriptionActive && needsStudentProfile && (
             <StudentProfileOnboarding user={currentUser} onSaved={handleStudentProfileSaved} />

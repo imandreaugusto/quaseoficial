@@ -508,6 +508,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
+        {!isAdminMode && (
+          <div data-login-step className="mb-2.5 w-full rounded-2xl border border-amber-300/30 bg-amber-400/10 p-3 text-left backdrop-blur-xl">
+            <p className="text-xs font-black text-amber-200">Conheça o Brazilian in Action por 48 horas</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-white/75">
+              Novos alunos com e-mail confirmado podem experimentar a plataforma sem cobrança automática.
+            </p>
+          </div>
+        )}
+
         {/* CEO Mode Header Banner */}
         {isAdminMode && (
           <div className="w-full bg-red-600/30 border border-red-500/50 rounded-2xl p-3 mb-2.5 text-xs text-red-200 backdrop-blur-md flex items-center justify-between">

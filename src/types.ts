@@ -199,6 +199,8 @@ export interface UserProfile {
   role: UserRole;
   status: SubscriptionStatus;
   data_expiracao?: string | null;
+  trial_started_at?: string | null;
+  last_payment_id?: string | null;
   partner_access_active?: boolean;
   partner_type?: PartnerType | null;
   email_verified?: boolean;

@@ -15,11 +15,16 @@ import {
   Receipt, 
   X, 
   KeyRound,
-  Sparkles
+  Sparkles,
+  Clock3
 } from 'lucide-react';
 import { BrazilianLogo } from './BrazilianLogo';
 import { SocialLinksBar } from './SocialLinksBar';
-import { getSupabaseClient, redeemAuthenticatedTrialCoupon } from '../utils/supabaseClient';
+import {
+  activateAuthenticated48HourTrial,
+  getSupabaseClient,
+  redeemAuthenticatedTrialCoupon
+} from '../utils/supabaseClient';
 import { SiteLegalFooter } from './SiteLegalFooter';
 import { apiFetch } from '../lib/api';
 
@@ -56,6 +61,11 @@ export const PixPaymentScreen: React.FC<PixPaymentScreenProps> = ({
   const [vipTokenInput, setVipTokenInput] = useState('');
   const [vipTokenError, setVipTokenError] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [activatingTrial, setActivatingTrial] = useState(false);
+  const [trialActivationError, setTrialActivationError] = useState('');
+  const [showTrialExpiredNotice, setShowTrialExpiredNotice] = useState(
+    Boolean(user.trial_started_at && user.status === 'expired' && !user.last_payment_id)
+  );
 
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -246,6 +256,26 @@ export const PixPaymentScreen: React.FC<PixPaymentScreenProps> = ({
   };
 
   const isExpired = user.status === 'expired';
+  const canStartTrial = Boolean(
+    user.auth_user_id &&
+    !user.trial_started_at &&
+    !user.last_payment_id &&
+    !user.cupom_usado
+  );
+  const handleActivateTrial = async () => {
+    setActivatingTrial(true);
+    setTrialActivationError('');
+    try {
+      await activateAuthenticated48HourTrial();
+      onPaymentSuccess();
+    } catch (error) {
+      setTrialActivationError(
+        error instanceof Error ? error.message : 'Não foi possível ativar o período gratuito.'
+      );
+    } finally {
+      setActivatingTrial(false);
+    }
+  };
 
   return (
     <div className="pix-payment-shell flex items-start justify-center select-none sm:items-center">
@@ -301,6 +331,29 @@ export const PixPaymentScreen: React.FC<PixPaymentScreenProps> = ({
             {user.onboarding_notice && (
               <div className="mb-3 w-full rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-left text-xs text-amber-100">
                 {user.onboarding_notice}
+              </div>
+            )}
+
+            {canStartTrial && (
+              <div className="mb-4 w-full rounded-2xl border border-emerald-300/30 bg-emerald-400/10 p-4 text-left">
+                <div className="flex items-center gap-2 text-sm font-black text-emerald-200">
+                  <Clock3 size={17} />
+                  Conheça o Brazilian in Action por 48 horas
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-white/75">
+                  Experimente sem cobrança automática. Depois, você decide se quer continuar por R$ 10 por mês.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleActivateTrial()}
+                  disabled={activatingTrial}
+                  className="mt-3 min-h-11 w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-black text-neutral-950 transition hover:bg-emerald-300 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {activatingTrial ? 'Ativando seu período gratuito…' : 'Ativar 48 horas grátis'}
+                </button>
+                {trialActivationError && (
+                  <p role="alert" className="mt-2 text-xs text-rose-200">{trialActivationError}</p>
+                )}
               </div>
             )}
 
@@ -610,6 +663,49 @@ export const PixPaymentScreen: React.FC<PixPaymentScreenProps> = ({
                   className="w-full py-3 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-lg shadow-amber-500/20 active:scale-95"
                 >
                   {validatingCoupon ? 'Validando no servidor...' : 'Validar cupom'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showTrialExpiredNotice && (
+          <div className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="trial-expired-title"
+              className="w-full max-w-md rounded-3xl border border-amber-300/25 bg-neutral-950 p-6 text-center shadow-2xl"
+            >
+              <Clock3 size={30} className="mx-auto mb-3 text-amber-300" />
+              <h2 id="trial-expired-title" className="text-xl font-black text-white">
+                Seu tempo de conhecer a plataforma terminou
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-white/75">
+                Continue praticando, evoluindo e mantendo seu progresso por <strong className="text-amber-200">R$ 10 por mês</strong>.
+              </p>
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setShowTrialExpiredNotice(false)}
+                  className="min-h-11 flex-1 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-black text-neutral-950 transition hover:bg-amber-300"
+                >
+                  Assinar agora
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTrialExpiredNotice(false);
+                    onLogout();
+                  }}
+                  className="min-h-11 flex-1 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-bold text-white/80 transition hover:bg-white/10"
+                >
+                  Talvez mais tarde
                 </button>
               </div>
             </motion.div>

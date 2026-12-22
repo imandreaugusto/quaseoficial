@@ -485,6 +485,7 @@ async function startServer() {
     if (request.method === 'POST' && [
       '/api/auth/profile',
       '/api/auth/google/profile',
+      '/api/auth/activate-trial',
       '/api/auth/profile/details',
       '/api/auth/redeem-coupon',
       '/api/auth/google/redeem-coupon',
@@ -1139,6 +1140,67 @@ async function startServer() {
   };
   app.post('/api/auth/profile', registerAuthenticatedProfile);
   app.post('/api/auth/google/profile', registerAuthenticatedProfile);
+
+  app.post('/api/auth/activate-trial', async (req, res) => {
+    try {
+      const authUser = await getSupabaseUserFromRequest(req);
+      const email = normalizeEmail(authUser?.email);
+      if (!authUser?.id || !email || !authUser.email_confirmed_at) {
+        return res.status(401).json({ error: 'Confirme seu e-mail e entre novamente para ativar o período gratuito.' });
+      }
+      if (email === CEO_EMAIL) {
+        return res.status(403).json({ error: 'Esta oferta é exclusiva para novos alunos.' });
+      }
+      if (isRateLimited(`auth-activate-trial:${authUser.id}`, 5, 60_000)) {
+        return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto e tente novamente.' });
+      }
+
+      const profile = await getAuthenticatedProfileByAuthId(authUser.id);
+      if (
+        !profile ||
+        profile.auth_user_id !== authUser.id ||
+        normalizeEmail(String(profile.email || '')) !== email ||
+        profile.role === 'admin'
+      ) {
+        return res.status(403).json({ error: 'O perfil desta conta não está autorizado.' });
+      }
+
+      const partner = await getPartnerAccessWhenConfigured(email);
+      if (partner?.enabled === true) {
+        return res.status(409).json({ error: 'Esta conta já possui acesso de parceiro à plataforma.' });
+      }
+
+      const activationResponse = await supabaseServiceRequest('rpc/activate_bia_48h_trial', {
+        method: 'POST',
+        body: JSON.stringify({ p_user_id: authUser.id, p_email: email })
+      });
+      if (!activationResponse.ok) {
+        throw new Error(`Supabase trial activation failed (${activationResponse.status}): ${await activationResponse.text()}`);
+      }
+
+      const activation = await activationResponse.json() as {
+        ok: boolean;
+        reason?: string;
+        expires_at?: string;
+      };
+      if (!activation.ok) {
+        const error = activation.reason === 'trial_already_used'
+          ? 'Este período gratuito já foi usado nesta conta.'
+          : activation.reason === 'already_active'
+            ? 'Esta conta já possui acesso ativo à plataforma.'
+            : 'Esta conta não está elegível para o período gratuito.';
+        return res.status(409).json({ error });
+      }
+      if (!activation.expires_at) {
+        throw new Error('Supabase trial activation returned no expiration timestamp.');
+      }
+
+      return res.json({ ok: true, expires_at: activation.expires_at });
+    } catch (error: any) {
+      console.error('48-hour trial activation failed:', error?.message || error);
+      return res.status(503).json({ error: 'Não foi possível ativar o período gratuito agora. Tente novamente.' });
+    }
+  });
 
   app.get('/api/auth/access', async (req, res) => {
     try {

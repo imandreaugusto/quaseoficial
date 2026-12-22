@@ -297,6 +297,20 @@ export const redeemAuthenticatedTrialCoupon = async (code: string) => {
   return result as { ok: boolean; reason?: string; coupon?: { code: string; days: number }; expires_at?: string };
 };
 
+export const activateAuthenticated48HourTrial = async () => {
+  const accessToken = await getAuthenticatedAccessToken();
+  const response = await apiFetch('/api/auth/activate-trial', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Não foi possível ativar o período gratuito.');
+  if (typeof result.expires_at !== 'string') {
+    throw new Error('O servidor não retornou a validade do período gratuito.');
+  }
+  return result as { ok: true; expires_at: string };
+};
+
 export const redeemGoogleTrialCoupon = redeemAuthenticatedTrialCoupon;
 
 export const createTrialCoupon = async (coupon: {
@@ -486,7 +500,7 @@ export const getSubscriptionStatusFromSupabase = async (email: string) => {
   try {
     const { data, error } = await client
       .from('bia_subscription_profiles')
-      .select('status, subscription_expires_at')
+      .select('status, subscription_expires_at, trial_started_at, last_payment_id')
       .ilike('email', email.trim().toLowerCase())
       .limit(1)
       .maybeSingle();
