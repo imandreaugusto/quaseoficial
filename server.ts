@@ -26,6 +26,7 @@ import {
 import { getAdminSubscriptionStatus } from './src/lib/subscriptionStatus';
 import { CEO_EMAIL, isValidEmailFormat } from './src/utils/security';
 import { selectDailyAnkiReminderMessage } from './src/lib/dailyAnkiReminderMessages';
+import { getBrazilianGamesWeekStart } from './src/lib/brazilianGamesTime';
 
 // Load environment variables
 dotenv.config();
@@ -3294,21 +3295,6 @@ async function startServer() {
     }
   });
 
-  const getBrazilianGamesWeekStart = (date = new Date()) => {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Sao_Paulo',
-      weekday: 'short',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).formatToParts(date);
-    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const localDate = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)));
-    localDate.setUTCDate(localDate.getUTCDate() - weekdays.indexOf(values.weekday));
-    return localDate.toISOString().slice(0, 10);
-  };
-
   const isEligibleForBrazilianGames = (profile: Record<string, unknown> | null) => {
     if (!profile) return false;
     if (profile.role === 'admin') return true;
@@ -3330,7 +3316,11 @@ async function startServer() {
     'word-rush': 110,
     'yes-no-speed': 50,
     'custom-quiz': 50,
-    hangman: 50
+    hangman: 50,
+    'five-letters': 50,
+    'speed-typing': 50,
+    'falling-words': 80,
+    'word-pairs': 80
   };
 
   app.post('/api/games/score', async (req, res) => {

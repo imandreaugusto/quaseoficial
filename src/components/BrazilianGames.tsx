@@ -16,7 +16,6 @@ import {
   Image,
   Layers3,
   LayoutGrid,
-  Medal,
   RefreshCw,
   Search,
   Sparkles,
@@ -32,11 +31,18 @@ import {
   submitBrazilianGameScore,
   type WeeklyGameLeaderboard
 } from '../lib/brazilianGamesApi';
+import { getShareableCurrentUser, getTopFourLeaderboard } from '../lib/brazilianGamesLeaderboard';
 import { requestSpaceMomentInsight } from '../lib/brazilianSpaceEvents';
 import { LocalGameRunner, type LocalGameId } from './LocalGameRunner';
+import { ArcadeGameRunner, type ArcadeGameId } from './ArcadeGameRunner';
+import { RankingMedal } from './RankingMedal';
+import { RankingShare } from './RankingShare';
 
 type GameCategory = 'Palavras' | 'Vocabulário' | 'Gramática' | 'Leitura' | 'Pronúncia' | 'Memória';
-type GameId = LocalGameId | 'word-rush';
+type GameId = LocalGameId | ArcadeGameId | 'word-rush';
+
+const isArcadeGame = (id: GameId): id is ArcadeGameId =>
+  id === 'five-letters' || id === 'speed-typing' || id === 'falling-words' || id === 'word-pairs';
 
 interface GameEntry {
   id: GameId;
@@ -64,7 +70,6 @@ const CATEGORY_FILTERS: Array<{ id: 'Todos' | GameCategory; icon: LucideIcon }> 
 const GAME_IMAGES = import.meta.glob('../assets/images/games/*.{jpg,jpeg,png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const findGameImage = (name: string): string | undefined =>
   Object.entries(GAME_IMAGES).find(([path]) => path.split('/').pop()?.replace(/\.[^.]+$/, '') === name)?.[1];
-const heroImage = findGameImage('hero');
 
 const GAMES: GameEntry[] = [
   { id: 'crossword', title: 'Crossword Sprint', category: 'Palavras', description: 'Resolva dicas curtas em inglês e preencha as letras.', icon: Grid2X2, color: 'text-amber-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-amber-400/40 via-orange-500/20 to-transparent', playable: true },
@@ -81,7 +86,11 @@ const GAMES: GameEntry[] = [
   { id: 'word-rush', title: 'Word Rush', category: 'Palavras', description: 'Forme as palavras certas antes que o cronômetro zere.', icon: Clock3, color: 'text-rose-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-rose-400/40 via-pink-500/20 to-transparent', playable: true },
   { id: 'yes-no-speed', title: 'Yes or No?', category: 'Leitura', description: 'Leia frases curtas e responda rápido, sob pressão.', icon: CircleHelp, color: 'text-blue-200', tag: 'border-cyan-300/40 bg-cyan-400/20 text-cyan-100', gradient: 'from-blue-400/40 via-indigo-500/20 to-transparent', playable: true },
   { id: 'custom-quiz', title: 'Quiz Studio', category: 'Gramática', description: 'Responda a desafios de múltipla escolha.', icon: Check, color: 'text-fuchsia-200', tag: 'border-cyan-300/40 bg-cyan-400/20 text-cyan-100', gradient: 'from-fuchsia-400/40 via-purple-500/20 to-transparent', playable: true },
-  { id: 'hangman', title: 'Hangman', category: 'Palavras', description: 'Descubra a palavra antes que as tentativas acabem.', icon: Type, color: 'text-indigo-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-indigo-400/40 via-violet-500/20 to-transparent', playable: true }
+  { id: 'hangman', title: 'Hangman', category: 'Palavras', description: 'Descubra a palavra antes que as tentativas acabem.', icon: Type, color: 'text-indigo-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-indigo-400/40 via-violet-500/20 to-transparent', playable: true },
+  { id: 'five-letters', title: '5 Letters', category: 'Palavras', description: 'Descubra a palavra de cinco letras com dicas coloridas.', icon: Grid2X2, color: 'text-violet-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-violet-400/40 via-purple-500/20 to-transparent', playable: true },
+  { id: 'speed-typing', title: 'Speed Typing Quotes', category: 'Leitura', description: 'Digite frases úteis em inglês contra o relógio.', icon: Type, color: 'text-cyan-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-cyan-400/40 via-blue-500/20 to-transparent', playable: true },
+  { id: 'falling-words', title: 'Falling Words', category: 'Vocabulário', description: 'Digite as palavras ou traduções antes que elas caiam.', icon: Clock3, color: 'text-amber-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-amber-400/40 via-orange-500/20 to-transparent', playable: true },
+  { id: 'word-pairs', title: 'Synonyms & Antonyms', category: 'Vocabulário', description: 'Conecte pares de palavras com sentidos iguais ou opostos.', icon: Layers3, color: 'text-emerald-200', tag: 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100', gradient: 'from-emerald-400/40 via-teal-500/20 to-transparent', playable: true }
 ];
 
 const WORDS = [
@@ -167,6 +176,17 @@ export const BrazilianGames: React.FC = () => {
 
   useEffect(() => {
     void refreshLeaderboard();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshLeaderboard();
+    }, 30_000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshLeaderboard();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -198,6 +218,8 @@ export const BrazilianGames: React.FC = () => {
     const matchesQuery = `${game.title} ${game.description}`.toLowerCase().includes(query.trim().toLowerCase());
     return matchesCategory && matchesQuery;
   });
+  const topFour = leaderboard ? getTopFourLeaderboard(leaderboard) : null;
+  const shareEntry = leaderboardError ? undefined : getShareableCurrentUser(leaderboard);
 
   const startRound = () => {
     setActiveGameId('word-rush');
@@ -338,6 +360,14 @@ export const BrazilianGames: React.FC = () => {
   }
 
   if (activeGameId && activeGameId !== 'word-rush') {
+    if (isArcadeGame(activeGameId)) {
+      return <ArcadeGameRunner
+        gameId={activeGameId}
+        onBack={() => setActiveGameId(null)}
+        newSessionId={createSessionId}
+        onComplete={(points, sessionId) => recordScore(activeGameId, points, sessionId)}
+      />;
+    }
     const activeGame = GAMES.find((game) => game.id === activeGameId);
     return (
       <LocalGameRunner
@@ -354,29 +384,81 @@ export const BrazilianGames: React.FC = () => {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
-      <header className="relative mb-8 overflow-hidden rounded-3xl border border-white/20 bg-white/[0.06] px-6 py-9 shadow-[0_8px_40px_rgba(0,0,0,0.25)] backdrop-blur-2xl sm:px-10 sm:py-12">
-        {heroImage && <img src={heroImage} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70" />}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/20 to-transparent" />
-        <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-blue-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-10 h-72 w-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
-        <div className="relative flex flex-col justify-between gap-8 md:flex-row md:items-end">
-          <div>
-            <div className="mb-5 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.3em] text-white/75">
-              <Gamepad2 size={16} /> Brazilian Games
-            </div>
-            <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-5xl">
-              Jogue. Pratique.
-              <span className="block bg-gradient-to-r from-blue-400 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Melhore seu inglês.</span>
-            </h1>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-white/75 sm:text-base">Jogos divertidos e interativos para ampliar seu vocabulário, reforçar a gramática e ganhar confiança.</p>
-          </div>
-          <div className="flex gap-3">
-            <div className="rounded-2xl border border-white/20 bg-white/10 px-5 py-3 backdrop-blur-xl"><p className="text-2xl font-black text-white">{GAMES.length}</p><p className="text-[10px] font-bold uppercase tracking-wider text-white/60">Jogos</p></div>
-            <div className="rounded-2xl border border-white/20 bg-white/10 px-5 py-3 backdrop-blur-xl"><p className="text-2xl font-black text-emerald-300">{GAMES.filter((game) => game.playable).length}</p><p className="text-[10px] font-bold uppercase tracking-wider text-white/60">Disponíveis</p></div>
-          </div>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
+        <div>
+          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-white/75"><Gamepad2 size={17} /> Brazilian Games</p>
+          <h1 className="mt-2 text-xl font-black text-white sm:text-2xl">Jogue. Pratique. <span className="text-violet-300">Melhore seu inglês.</span></h1>
         </div>
+        <p className="text-xs font-semibold text-white/60">{GAMES.filter((game) => game.playable).length} jogos disponíveis</p>
       </header>
+
+      <section className="mb-8 overflow-hidden rounded-3xl border border-white/20 bg-white/[0.07] shadow-[0_8px_40px_rgba(0,0,0,0.2)] backdrop-blur-2xl" aria-labelledby="games-leaderboard-title">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
+          <div>
+            <div className="flex items-center gap-2 text-amber-200"><Trophy size={17} /><h2 id="games-leaderboard-title" className="text-lg font-extrabold text-white">Ranking semanal · Top 4</h2></div>
+            <p className="mt-1 text-xs text-white/60">Domingo a sábado · horário de São Paulo · início: {leaderboard?.weekStart || 'semana atual'}</p>
+          </div>
+          <button type="button" onClick={() => void refreshLeaderboard()} disabled={leaderboardLoading} className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white/80 backdrop-blur-xl transition hover:bg-white/20 hover:text-white disabled:opacity-50">
+            <RefreshCw size={14} className={leaderboardLoading ? 'animate-spin' : ''} /> Atualizar
+          </button>
+        </div>
+
+        <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div>
+            {leaderboardError ? (
+              <p role="status" className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">{leaderboardError}</p>
+            ) : leaderboardLoading && !leaderboard ? (
+              <p className="p-4 text-sm text-white/60">Carregando as pontuações da semana…</p>
+            ) : topFour?.entries.length ? (
+              <ol className="divide-y divide-white/10">
+                {topFour.entries.map((entry) => (
+                  <li key={entry.rank} className={`flex items-center gap-3 px-2 py-2 ${entry.isCurrentUser ? 'rounded-xl bg-cyan-300/15' : ''}`}>
+                    <RankingMedal rank={entry.rank} className="w-12 sm:w-14" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white/85">{entry.name}{entry.isCurrentUser ? ' (você)' : ''}</span>
+                    <span className="text-right">
+                      <span className="block text-sm font-black tabular-nums text-emerald-300">{entry.points} pts</span>
+                      <span className="block text-[10px] text-white/55">
+                        {entry.rank === 1 ? 'Líder' : topFour.leaderPoints === entry.points
+                          ? 'Empatado em pontos'
+                          : `${(topFour.leaderPoints ?? entry.points) - entry.points} pts atrás do líder`}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="rounded-2xl border border-white/15 bg-gradient-to-br from-violet-400/10 via-white/5 to-amber-300/10 px-4 py-4 text-center">
+                <div className="mx-auto grid max-w-xs grid-cols-4 items-end gap-2">
+                  {[1, 2, 3, 4].map((rank) => <RankingMedal key={rank} rank={rank} className="mx-auto w-full max-w-16" />)}
+                </div>
+                <p className="mt-2 text-lg font-black text-white">Quem será o primeiro do ranking?</p>
+                <p className="mt-1 text-sm text-white/65">Jogue uma partida e comece a pontuar! ✨</p>
+              </div>
+            )}
+          </div>
+
+          <aside className="flex flex-col justify-between rounded-2xl border border-white/20 bg-gradient-to-br from-cyan-300/15 via-white/5 to-emerald-300/10 p-5 backdrop-blur-xl">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.17em] text-cyan-100/80">Sua posição</p>
+              {leaderboardError ? (
+                <p className="mt-3 text-sm leading-5 text-white/70">A posição não pôde ser atualizada.</p>
+              ) : leaderboard?.currentUser ? (
+                <>
+                  <p className="mt-3 text-3xl font-black text-white">#{leaderboard.currentUser.rank}</p>
+                  <p className="mt-1 text-sm text-white/70">{leaderboard.currentUser.points} pontos nesta semana</p>
+                  {topFour?.pointsToFourth !== null && topFour?.pointsToFourth !== undefined && (
+                    <p className="mt-4 text-xs leading-5 text-cyan-100/85">Faltam {topFour.pointsToFourth} {topFour.pointsToFourth === 1 ? 'ponto' : 'pontos'} para ultrapassar o 4º lugar.</p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-3 text-sm leading-5 text-white/70">Sua posição aparecerá depois da primeira rodada com pontos.</p>
+              )}
+              {shareEntry && leaderboard && <RankingShare name={shareEntry.name} rank={shareEntry.rank} points={shareEntry.points} weekStart={leaderboard.weekStart} />}
+            </div>
+            <p className="mt-6 text-[10px] leading-4 text-white/50">Seu nome aparece no ranking; seu e-mail não é publicado.</p>
+          </aside>
+        </div>
+      </section>
 
       <section aria-label="Seleção de jogos">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -460,58 +542,6 @@ export const BrazilianGames: React.FC = () => {
           })}
         </div>
         {filteredGames.length === 0 && <p className="rounded-2xl border border-white/20 bg-white/10 p-8 text-center text-sm text-white/70 backdrop-blur-xl">Nenhum jogo encontrado para essa busca.</p>}
-      </section>
-
-      <section className="mt-9 overflow-hidden rounded-3xl border border-white/20 bg-white/[0.07] shadow-[0_8px_40px_rgba(0,0,0,0.2)] backdrop-blur-2xl" aria-labelledby="games-leaderboard-title">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
-          <div>
-            <div className="flex items-center gap-2 text-amber-200"><Trophy size={17} /><h2 id="games-leaderboard-title" className="text-lg font-extrabold text-white">Ranking semanal</h2></div>
-            <p className="mt-1 text-xs text-white/60">A semana começa no domingo · horário de São Paulo · {leaderboard?.weekStart || 'semana atual'}</p>
-          </div>
-          <button type="button" onClick={() => void refreshLeaderboard()} disabled={leaderboardLoading} className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white/80 backdrop-blur-xl transition hover:bg-white/20 hover:text-white disabled:opacity-50">
-            <RefreshCw size={14} className={leaderboardLoading ? 'animate-spin' : ''} /> Atualizar
-          </button>
-        </div>
-
-        <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div>
-            {leaderboardError ? (
-              <p role="status" className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">{leaderboardError}</p>
-            ) : leaderboardLoading && !leaderboard ? (
-              <p className="p-4 text-sm text-white/60">Carregando as pontuações da semana…</p>
-            ) : leaderboard?.entries.length ? (
-              <ol className="divide-y divide-white/10">
-                {leaderboard.entries.map((entry) => (
-                  <li key={entry.rank} className={`flex items-center gap-3 px-2 py-3 ${entry.isCurrentUser ? 'rounded-xl bg-cyan-300/15' : ''}`}>
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-black ${entry.rank === 1 ? 'border-amber-200/60 bg-gradient-to-br from-yellow-100 via-amber-300 to-amber-700 text-amber-950' : entry.rank === 2 ? 'border-slate-200/60 bg-gradient-to-br from-slate-100 via-slate-300 to-slate-500 text-slate-950' : entry.rank === 3 ? 'border-orange-200/60 bg-gradient-to-br from-orange-100 via-orange-300 to-orange-700 text-orange-950' : 'border-white/10 bg-white/[0.04] text-white/65'}`}>
-                      {entry.rank <= 3 ? <Medal size={16} /> : entry.rank}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white/85">{entry.name}{entry.isCurrentUser ? ' (você)' : ''}</span>
-                    <span className="text-sm font-black tabular-nums text-emerald-300">{entry.points} pts</span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="rounded-2xl border border-white/15 bg-white/5 p-5 text-sm text-white/65">Ainda não há pontuações nesta semana. Termine uma rodada de Word Rush para entrar no ranking.</p>
-            )}
-          </div>
-
-          <aside className="flex flex-col justify-between rounded-2xl border border-white/20 bg-gradient-to-br from-cyan-300/15 via-white/5 to-emerald-300/10 p-5 backdrop-blur-xl">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.17em] text-cyan-100/80">Sua posição</p>
-              {leaderboard?.currentUser ? (
-                <>
-                  <p className="mt-3 text-3xl font-black text-white">#{leaderboard.currentUser.rank}</p>
-                  <p className="mt-1 text-sm text-white/70">{leaderboard.currentUser.points} pontos nesta semana</p>
-                  {leaderboard.currentUser.rank > 10 && <p className="mt-4 text-xs leading-5 text-cyan-100/85">Faltam só {leaderboard.currentUser.pointsToTopTen} pontos para chegar ao Top 10.</p>}
-                </>
-              ) : (
-                <p className="mt-3 text-sm leading-5 text-white/70">Sua posição aparecerá depois da primeira rodada com pontos.</p>
-              )}
-            </div>
-            <p className="mt-6 text-[10px] leading-4 text-white/50">Seu nome aparece no ranking; seu e-mail não é publicado.</p>
-          </aside>
-        </div>
       </section>
 
       <div className="mt-8 flex items-center gap-2 border-t border-white/10 pt-4 text-xs text-white/40">

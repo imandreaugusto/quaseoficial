@@ -20,7 +20,8 @@ alter table public.bia_game_scores add constraint bia_game_scores_game_id_check
   check (game_id in (
     'crossword', 'hex-words', 'word-search', 'memory', 'picture-match', 'audio-quiz',
     'sentence-scramble', 'visual-vocabulary', 'idiom-blocks', 'flashcards', 'context-quest',
-    'word-rush', 'yes-no-speed', 'custom-quiz', 'hangman'
+    'word-rush', 'yes-no-speed', 'custom-quiz', 'hangman',
+    'five-letters', 'speed-typing', 'falling-words', 'word-pairs'
   ));
 
 revoke all on public.bia_game_scores from anon, authenticated;
