@@ -9,9 +9,7 @@
   overflow: hidden;
   padding: 28px clamp(20px, 5vw, 72px) 20px;
   color: var(--da-ink);
-  background:
-    radial-gradient(ellipse at 50% 12%, rgba(32, 63, 66, 0.24), transparent 54%),
-    #091114;
+  background: transparent !important;
   font-family: "Poppins", system-ui, sans-serif;
 }
 

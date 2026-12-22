@@ -178,7 +178,7 @@ export function BackgroundSlideshow({ settings, paused, hidden = false }: Backgr
 
   return (
     <>
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-neutral-950">
+      <div className="fixed inset-0 pointer-events-none z-[1] overflow-hidden bg-neutral-950">
         {renderMedia(currentSlide, 'current', 1)}
         {incomingSlide && (
           <div

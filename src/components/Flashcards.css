@@ -6,9 +6,7 @@
   overflow: hidden;
   padding: 6.5rem max(1.25rem, env(safe-area-inset-left)) 3rem;
   color: #f4f7fb;
-  background:
-    radial-gradient(ellipse at 50% 44%, rgba(12, 31, 51, 0.6), transparent 58%),
-    #070b11;
+  background: transparent !important;
   font-family: Poppins, sans-serif;
 }
 
