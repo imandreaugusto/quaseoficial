@@ -9,6 +9,7 @@ import { getSupabaseClient, getSupabaseConfig, signInWithGoogle } from '../utils
 import { CEO_EMAIL } from '../utils/security';
 import { apiFetch } from '../lib/api';
 import { playPrivateMessageSound } from '../lib/menuSounds';
+import { forgetPlatformPush, PLATFORM_PUSH_CHANGED, rememberPlatformPush } from '../lib/platformPush';
 import { getCountryFlag, getCountryName } from '../utils/countries';
 import { JitsiCallRoom } from './JitsiCallRoom';
 
@@ -355,19 +356,24 @@ export function BrazilianFriends({ currentUser, accentColor }: BrazilianFriendsP
       .catch((error) => {
         console.warn('Could not load Brazilian Friends push configuration:', error);
       });
-    void navigator.serviceWorker.getRegistration('/')
-      .then((registration) => registration?.pushManager.getSubscription() || null)
-      .then((subscription) => {
-        const subscribedUserId = localStorage.getItem('bia_friends_push_user_id');
-        if (!cancelled) {
-          setPushSubscribed(Boolean(subscription && subscribedUserId === currentUser.auth_user_id));
-        }
-      })
-      .catch((error) => {
-        console.warn('Could not restore Brazilian Friends push subscription:', error);
-      });
+    const restoreSubscription = () => {
+      void navigator.serviceWorker.getRegistration('/')
+        .then((registration) => registration?.pushManager.getSubscription() || null)
+        .then((subscription) => {
+          const subscribedUserId = localStorage.getItem('bia_friends_push_user_id');
+          if (!cancelled) {
+            setPushSubscribed(Boolean(subscription && subscribedUserId === currentUser.auth_user_id));
+          }
+        })
+        .catch((error) => {
+          console.warn('Could not restore Brazilian Friends push subscription:', error);
+        });
+    };
+    restoreSubscription();
+    window.addEventListener(PLATFORM_PUSH_CHANGED, restoreSubscription);
     return () => {
       cancelled = true;
+      window.removeEventListener(PLATFORM_PUSH_CHANGED, restoreSubscription);
     };
   }, [currentUser.auth_user_id]);
 
@@ -880,6 +886,8 @@ export function BrazilianFriends({ currentUser, accentColor }: BrazilianFriendsP
         }
         setPushSubscribed(false);
         localStorage.removeItem('bia_friends_push_user_id');
+        forgetPlatformPush(socialUserId);
+        window.dispatchEvent(new Event(PLATFORM_PUSH_CHANGED));
         return;
       }
 
@@ -923,6 +931,8 @@ export function BrazilianFriends({ currentUser, accentColor }: BrazilianFriendsP
       }
       setPushSubscribed(true);
       localStorage.setItem('bia_friends_push_user_id', socialUserId);
+      rememberPlatformPush(socialUserId);
+      window.dispatchEvent(new Event(PLATFORM_PUSH_CHANGED));
     } catch (pushError) {
       setError(pushError instanceof Error ? pushError.message : 'Não foi possível alterar as notificações.');
     } finally {

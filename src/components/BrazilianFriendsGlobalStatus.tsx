@@ -4,6 +4,8 @@ import type { UserProfile } from '../types';
 import { apiFetch } from '../lib/api';
 import { playPrivateMessageSound } from '../lib/menuSounds';
 import { loadUpdatesNotice } from '../lib/updatesNotice';
+import { PLATFORM_PUSH_CHANGED, rememberPlatformPush, shouldRestorePlatformPush, subscribePlatformPush } from '../lib/platformPush';
+import { claimPlatformNotice } from '../lib/updatesNoticeVisibility';
 import { CEO_EMAIL } from '../utils/security';
 import { getSupabaseClient } from '../utils/supabaseClient';
 
@@ -30,16 +32,10 @@ interface PrivateNotification {
 }
 
 interface GlobalToast {
-  type: 'private-message' | 'platform-update';
+  type: 'private-message' | 'platform-update' | 'push-error';
   text: string;
   friendId?: string;
 }
-
-const decodeVapidPublicKey = (encodedKey: string) => {
-  const base64 = encodedKey.replace(/-/g, '+').replace(/_/g, '/');
-  const raw = window.atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
-  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
-};
 
 export function BrazilianFriendsGlobalStatus({
   user,
@@ -225,68 +221,81 @@ export function BrazilianFriendsGlobalStatus({
     let cancelled = false;
     let requestInProgress = false;
     const checkForUpdates = async () => {
-      if (cancelled || requestInProgress) return;
+      if (cancelled || requestInProgress || document.visibilityState !== 'visible') return;
       requestInProgress = true;
       try {
         const notice = await loadUpdatesNotice();
-        if (cancelled || !notice?.active || !notice.id) return;
-        const storageKey = `bia_platform_notice_seen_${userId}`;
-        if (localStorage.getItem(storageKey) === notice.id) return;
-        localStorage.setItem(storageKey, notice.id);
+        if (cancelled || document.visibilityState !== 'visible' || !notice || !claimPlatformNotice(userId, notice)) return;
         setToast({ type: 'platform-update', text: `Novidade: ${notice.title}` });
-        if (
-          document.visibilityState !== 'visible' &&
-          'Notification' in window &&
-          Notification.permission === 'granted' &&
-          'serviceWorker' in navigator
-        ) {
-          const registration = await navigator.serviceWorker.getRegistration('/');
-          if (registration) {
-            await registration.showNotification(notice.title, {
-              body: notice.body,
-              icon: '/brazilian-in-action-192.png',
-              badge: '/brazilian-in-action-192.png',
-              tag: `platform-update-${notice.id}`,
-              data: { url: '/' }
-            });
-          }
-        }
       } finally {
         requestInProgress = false;
       }
     };
 
-    void checkForUpdates();
-    const interval = window.setInterval(() => void checkForUpdates(), 60_000);
+    const check = () => void checkForUpdates().catch((error: unknown) => {
+      console.error('Could not check for platform updates:', error);
+    });
+    check();
+    const interval = window.setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', check);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', check);
     };
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (toast?.type !== 'platform-update') return;
+    const timeout = window.setTimeout(() => setToast((current) => current === toast ? null : current), 10_000);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
 
+  useEffect(() => {
+    if (!client || !userId || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
     let cancelled = false;
-    const restorePushState = async () => {
+    let controller: AbortController | null = null;
+    const restorePushState = async (signal: AbortSignal) => {
       const configResponse = await apiFetch('/api/public-config');
       if (!configResponse.ok) throw new Error('Could not load push notification configuration.');
       const config = await configResponse.json() as { webPushPublicKey?: string | null };
       const registration = await navigator.serviceWorker.getRegistration('/');
       const subscription = await registration?.pushManager.getSubscription();
       const storedUserId = localStorage.getItem('bia_friends_push_user_id');
-      if (!cancelled) {
-        setPushReady(Boolean(config.webPushPublicKey));
-        setPushEnabled(Boolean(subscription && storedUserId === userId));
+      if (cancelled || signal.aborted) return;
+      const active = Boolean(subscription && storedUserId === userId && Notification.permission === 'granted');
+      let restored = false;
+      if (active) {
+        rememberPlatformPush(userId);
+      } else if (config.webPushPublicKey && shouldRestorePlatformPush(userId, Notification.permission)) {
+        await subscribePlatformPush(client, userId, config.webPushPublicKey, apiFetch, signal);
+        restored = !signal.aborted;
       }
+      if (cancelled || signal.aborted) return;
+      setPushEnabled(active || restored);
+      setPushReady(Boolean(config.webPushPublicKey));
+      if (restored) window.dispatchEvent(new Event(PLATFORM_PUSH_CHANGED));
     };
-    void restorePushState().catch((error: unknown) => {
-      console.error('Could not restore platform push notification settings:', error);
-    });
+    const restore = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      setPushReady(false);
+      void restorePushState(signal).catch((error: unknown) => {
+        if (cancelled || signal.aborted) return;
+        console.error('Could not restore platform push notification settings:', error);
+        setPushEnabled(false);
+        setPushReady(true);
+      });
+    };
+    restore();
+    window.addEventListener(PLATFORM_PUSH_CHANGED, restore);
     return () => {
       cancelled = true;
+      controller?.abort();
+      window.removeEventListener(PLATFORM_PUSH_CHANGED, restore);
     };
-  }, [userId]);
+  }, [client, userId]);
 
   const enablePushNotifications = async () => {
     if (!client || !userId || pushBusy) return;
@@ -298,36 +307,17 @@ export function BrazilianFriendsGlobalStatus({
       if (Notification.permission !== 'granted') {
         throw new Error('As notificações estão bloqueadas nas configurações do navegador.');
       }
-      const registration = await navigator.serviceWorker.register('/service-worker.js');
       const configResponse = await apiFetch('/api/public-config');
       if (!configResponse.ok) throw new Error('Não foi possível carregar a configuração de notificações.');
       const config = await configResponse.json() as { webPushPublicKey?: string | null };
       if (!config.webPushPublicKey) throw new Error('As notificações push ainda não foram configuradas no servidor.');
-      const subscription = await registration.pushManager.getSubscription() ||
-        await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: decodeVapidPublicKey(config.webPushPublicKey)
-        });
-      const { data, error } = await client.auth.getSession();
-      if (error) throw error;
-      const token = data.session?.access_token;
-      if (!token) throw new Error('Sua sessão expirou. Entre novamente para ativar as notificações.');
-      const response = await apiFetch('/api/friends/push-subscriptions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(subscription.toJSON())
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({})) as { error?: string };
-        await subscription.unsubscribe();
-        throw new Error(result.error || 'Não foi possível ativar as notificações.');
-      }
-      localStorage.setItem('bia_friends_push_user_id', userId);
+      await subscribePlatformPush(client, userId, config.webPushPublicKey, apiFetch);
       setPushEnabled(true);
+      window.dispatchEvent(new Event(PLATFORM_PUSH_CHANGED));
     } catch (error) {
       console.error('Could not enable platform push notifications:', error);
       setToast({
-        type: 'platform-update',
+        type: 'push-error',
         text: error instanceof Error ? error.message : 'Não foi possível ativar as notificações.'
       });
     } finally {
@@ -373,7 +363,7 @@ export function BrazilianFriendsGlobalStatus({
             >
               Abrir
             </button>
-          ) : (
+          ) : toast.type === 'platform-update' ? (
             <button
               type="button"
               className="shrink-0 rounded-lg bg-amber-200/15 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-200/25"
@@ -384,7 +374,7 @@ export function BrazilianFriendsGlobalStatus({
             >
               Ver
             </button>
-          )}
+          ) : null}
           <button
             type="button"
             className="shrink-0 rounded p-1 text-white/70 hover:bg-white/10 hover:text-white"

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StoryItem, ReadSession, GlossaryEntry } from '../types';
-import { Plus, Trash2, Edit, ChevronRight, ChevronLeft, ChevronDown, BookOpen, Volume2, HelpCircle, FileText, Settings, Compass, Search, Download, Trash, Maximize2, X, Check, Languages, Bookmark, BookmarkCheck } from 'lucide-react';
+import { Plus, Trash2, Edit, ChevronRight, ChevronLeft, ChevronDown, BookOpen, Coffee, Volume2, HelpCircle, FileText, Settings, Compass, Search, SlidersHorizontal, Download, Trash, Maximize2, X, Check, Languages, Bookmark, BookmarkCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { translateText, lookupDictionary } from '../lib/translator';
 import { formatStoryText } from '../lib/storyFormatting';
-import { BrazilianLogo } from './BrazilianLogo';
+import { DOUBT_MARKS_KEY, doubtMarkKey, doubtMarkStyle } from '../lib/readClubMarks';
 
 interface ReadClubProps {
   library: StoryItem[];
@@ -53,6 +53,7 @@ export const ReadClub: React.FC<ReadClubProps> = ({
   const activeTab: StoryItem['type'] = 'story';
   const [selectedLevel, setSelectedLevel] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showLibraryFilters, setShowLibraryFilters] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [activeBook, setActiveBook] = useState<StoryItem | null>(null);
   const [activeSession, setActiveSession] = useState<ReadSession | null>(null);
@@ -94,6 +95,7 @@ export const ReadClub: React.FC<ReadClubProps> = ({
   const [ttsRate, setTtsRate] = useState(1);
   const [ttsCurrentParagraph, setTtsCurrentParagraph] = useState<number | null>(null);
   const [selectedTranslateWord, setSelectedTranslateWord] = useState('');
+  const [selectedDoubtMark, setSelectedDoubtMark] = useState<string | null>(null);
   const [translationText, setTranslationText] = useState('');
   const [transCoords, setTransCoords] = useState({ x: 0, y: 0 });
   const transTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -104,6 +106,7 @@ export const ReadClub: React.FC<ReadClubProps> = ({
     }
     transTimerRef.current = setTimeout(() => {
       setSelectedTranslateWord('');
+      setSelectedDoubtMark(null);
       setTranslationText('');
     }, durationMs);
   };
@@ -129,7 +132,21 @@ export const ReadClub: React.FC<ReadClubProps> = ({
   const ttsUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const readBookIds = new Set(learnedWords[READ_BOOKS_KEY] || []);
+  const doubtMarks = learnedWords[DOUBT_MARKS_KEY] || [];
+  const doubtMarkSet = new Set(doubtMarks);
   const isBookRead = (bookId: number) => readBookIds.has(String(bookId));
+
+  const setDoubtMark = (key: string, marked: boolean) => {
+    if (doubtMarkSet.has(key) === marked) return;
+    if (onUpdateLearnedWords) {
+      onUpdateLearnedWords({
+        ...learnedWords,
+        [DOUBT_MARKS_KEY]: marked ? [...doubtMarks, key] : doubtMarks.filter((item) => item !== key),
+      });
+    } else {
+      onToggleLearnedWord(DOUBT_MARKS_KEY, key);
+    }
+  };
 
   const getBookmark = (bookId: number): number | null => {
     const entry = (learnedWords[BOOKMARKS_KEY] || []).find((item) => item.startsWith(`${bookId}:`));
@@ -201,6 +218,15 @@ export const ReadClub: React.FC<ReadClubProps> = ({
   const hasBooksWithoutLevel = library.some((book) =>
     book.type === activeTab && !(book.level || '').trim()
   );
+  const tabBooks = library.filter((book) => {
+    if (book.type !== activeTab) return false;
+    if (selectedLevel === 'all') return true;
+    if (selectedLevel === 'unassigned') return !(book.level || '').trim();
+    return (book.level || '').trim().toUpperCase() === selectedLevel;
+  });
+  const readCount = tabBooks.filter((book) => isBookRead(book.id)).length;
+  const readPercent = tabBooks.length ? Math.round((readCount / tabBooks.length) * 100) : 0;
+  const activeFilterCount = Number(readFilter !== 'all');
 
   const handleToggleCategory = (category: string) => {
     setExpandedCategories((prev) => ({
@@ -247,6 +273,7 @@ export const ReadClub: React.FC<ReadClubProps> = ({
     setCurrentQIdx(0);
     setHintRevealed(false);
     setSelectedTranslateWord('');
+    setSelectedDoubtMark(null);
     setTranslationText('');
     setTtsCurrentParagraph(null);
     setTtsPlaying(false);
@@ -401,7 +428,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
 };
 
 // Word & Sentence interactions (Translating on click with instant pronunciation)
-  const handleWordClick = async (e: React.MouseEvent, wordRaw: string) => {
+  const handleWordClick = async (e: React.MouseEvent | React.KeyboardEvent, wordRaw: string, markKey?: string) => {
     const wordClean = wordRaw.toLowerCase().replace(/[^a-zA-ZáéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]/g, '');
     if (!wordClean || !activeBook) return;
 
@@ -410,6 +437,8 @@ const COMMON_DICTIONARY: Record<string, string> = {
       return;
     }
 
+    if (markKey) setDoubtMark(markKey, true);
+    setSelectedDoubtMark(markKey || null);
     // Automatically speak word in English
     speakSelectedWord(wordClean);
 
@@ -654,16 +683,17 @@ const COMMON_DICTIONARY: Record<string, string> = {
 
   const questionList = activeBook?.qs ? activeBook.qs.split('\n').filter((q) => q.trim()) : [];
   const hintList = activeBook?.hints ? activeBook.hints.split('\n').filter((h) => h.trim()) : [];
-  const renderTranslatableText = (text: string) => text.split(/(\s+)/).map((word, index) => {
+  const renderTranslatableText = (text: string, section: 'question' | 'hint', questionIndex: number) => text.split(/(\s+)/).map((word, index) => {
     const cleanWord = word.toLowerCase().replace(/[^a-zA-ZáéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]/g, '');
     if (!cleanWord) return <React.Fragment key={index}>{word}</React.Fragment>;
+    const markKey = activeBook ? doubtMarkKey(activeBook.id, section, questionIndex, 0, index, cleanWord) : '';
 
     return (
       <span
         key={index}
         role="button"
         tabIndex={0}
-        onClick={(event) => handleWordClick(event, word)}
+        onClick={(event) => void handleWordClick(event, word, markKey)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -671,6 +701,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
           }
         }}
         className="notranslate cursor-pointer rounded-sm border-b border-dotted border-white/40 px-px text-white/95 transition-colors hover:border-amber-200 hover:text-amber-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-amber-200"
+        style={doubtMarkSet.has(markKey) ? doubtMarkStyle(markKey) : undefined}
         translate="no"
         title="Clique para ver a tradução e ouvir a pronúncia"
       >
@@ -683,104 +714,100 @@ const COMMON_DICTIONARY: Record<string, string> = {
     <div className={`readclub-shell ${activeBook ? 'readclub-shell--reading' : 'readclub-shell--library'} ${heightClass} w-full flex gap-2 overflow-hidden overscroll-none px-2 pb-2 text-white sm:gap-3 sm:px-3 sm:pb-3`}>
       {/* 1. Left Sidebar: Library Selector */}
       {!activeBook && (
-        <div className="readclub-library-panel mx-auto box-border flex h-full min-h-0 w-full max-w-[28rem] flex-shrink-0 flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] border border-white/10 p-4 pt-16 shadow-2xl md:mx-0 md:w-[21rem] md:max-w-none md:p-5 md:pt-5 xl:w-[23rem]">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="readclub-library-mark" aria-hidden="true"><BookOpen size={19} /></span>
-              <div className="min-w-0">
-                <p className="readclub-eyebrow">COFFEE &amp; READ</p>
-                <h3 className="readclub-library-title">Biblioteca</h3>
+        <div className="readclub-library-panel mx-auto box-border flex h-full min-h-0 w-full max-w-7xl flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] border border-white/10 p-4 pt-16 shadow-2xl md:p-5">
+          <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="readclub-library-mark" aria-hidden="true"><BookOpen size={19} /></span>
+                <div className="min-w-0">
+                  <p className="readclub-eyebrow">COFFEE &amp; READ</p>
+                  <h3 className="readclub-library-title">Biblioteca</h3>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar biblioteca por nível">
+                {[{ value: 'all', label: 'Todos os níveis' }, ...availableLevels.map((level) => ({ value: level, label: level })), ...(hasBooksWithoutLevel ? [{ value: 'unassigned', label: 'Sem nível' }] : [])].map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setSelectedLevel(value)}
+                    aria-pressed={selectedLevel === value}
+                    className={`readclub-level-pill min-h-8 rounded-full border px-3 py-1.5 text-[10px] font-semibold tracking-wide transition-all cursor-pointer ${selectedLevel === value ? 'is-selected' : ''}`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
-            <span className="readclub-library-count">{library.filter((book) => book.type === activeTab).length}</span>
-          </div>
-
-          <div className="readclub-level-section mb-4">
-            <div className="mb-2 text-[11px] font-semibold tracking-wide text-white/55">Escolha o nível</div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar biblioteca por nível">
-              {[{ value: 'all', label: 'Todos os níveis' }, ...availableLevels.map((level) => ({ value: level, label: level })), ...(hasBooksWithoutLevel ? [{ value: 'unassigned', label: 'Sem nível' }] : [])].map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setSelectedLevel(value === 'unassigned' ? 'unassigned' : value)}
-                  aria-pressed={selectedLevel === value}
-                  className={`readclub-level-pill min-h-8 rounded-full border px-3 py-1.5 text-[10px] font-semibold tracking-wide transition-all cursor-pointer ${
-                    selectedLevel === value
-                      ? 'is-selected'
-                      : ''
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="ml-auto flex items-center gap-3">
+              <span className="text-xs font-medium text-white/70">{readCount} de {tabBooks.length} lidos <span className="readclub-progress-value">· {readPercent}%</span></span>
+              <span className="readclub-library-count" title="Total de histórias">{library.filter((book) => book.type === activeTab).length}</span>
             </div>
           </div>
 
-          <div className="readclub-search-wrap relative mb-4">
-            <Search className="absolute left-3 top-3 text-white/40" size={15} />
-            <input
-              type="text"
-              placeholder="Buscar..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="readclub-search-input w-full rounded-xl border py-2.5 pl-9 pr-3 text-xs text-white focus:outline-none"
-            />
+          <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+            <div className="readclub-search-wrap relative min-w-[12rem] flex-1">
+              <Search className="absolute left-3 top-3 text-white/40" size={15} />
+              <input
+                type="search"
+                placeholder="Buscar histórias..."
+                aria-label="Buscar histórias"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="readclub-search-input w-full rounded-xl border py-2.5 pl-9 pr-3 text-xs text-white focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLibraryFilters((open) => !open)}
+              aria-expanded={showLibraryFilters}
+              aria-controls="readclub-library-filters"
+              className="readclub-filter-toggle inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              <ChevronDown size={14} aria-hidden="true" className={showLibraryFilters ? 'rotate-180' : ''} />
+            </button>
+            {canManageLibrary && (
+              <button
+                type="button"
+                onClick={handleOpenAddStory}
+                className="readclub-add-button inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>Adicionar Novo</span>
+              </button>
+            )}
           </div>
 
-          {canManageLibrary && (
-            <button
-              onClick={handleOpenAddStory}
-              className="readclub-add-button mb-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer"
-            >
-              <Plus size={14} />
-              <span>Adicionar Novo</span>
-            </button>
-          )}
-
-          {/* Reading progress: counter + filter */}
-          {(() => {
-            const tabBooks = library.filter((book) => {
-              if (book.type !== activeTab) return false;
-              if (selectedLevel === 'all') return true;
-              if (selectedLevel === 'unassigned') return !(book.level || '').trim();
-              return (book.level || '').trim().toUpperCase() === selectedLevel;
-            });
-            const readCount = tabBooks.filter((b) => isBookRead(b.id)).length;
-            const percent = tabBooks.length ? Math.round((readCount / tabBooks.length) * 100) : 0;
-            return (
-              <div className="readclub-progress-card mb-4 rounded-2xl border p-3.5">
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.09em] text-white/70">
-                  <span>{readCount} de {tabBooks.length} lidos</span>
-                  <span className="readclub-progress-value">{percent}%</span>
-                </div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-                  <div className="readclub-progress-bar h-full rounded-full transition-all duration-500" style={{ width: `${percent}%` }} />
-                </div>
-                <div className="mt-3 flex gap-1.5" role="group" aria-label="Filtrar por leitura">
+          <div id="readclub-library-filters" hidden={!showLibraryFilters} className="readclub-progress-card mb-3 shrink-0 rounded-2xl border p-3">
+            <div className="flex flex-wrap gap-x-8 gap-y-3">
+              <div>
+                <div className="mb-2 text-[11px] font-semibold tracking-wide text-white/55">Situação de leitura</div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por leitura">
                   {([['all', 'Todos'], ['unread', 'Não lidos'], ['read', 'Lidos']] as const).map(([value, label]) => (
                     <button
                       key={value}
                       type="button"
                       onClick={() => setReadFilter(value)}
                       aria-pressed={readFilter === value}
-                      className={`readclub-read-filter min-h-8 flex-1 rounded-full border px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition cursor-pointer ${readFilter === value ? 'is-selected' : ''}`}
+                      className={`readclub-read-filter min-h-8 rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition cursor-pointer ${readFilter === value ? 'is-selected' : ''}`}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
               </div>
-            );
-          })()}
+            </div>
+          </div>
 
           {/* Groupings display Accordion */}
           <p className="readclub-list-summary mb-2 flex items-center justify-between gap-2">
             <span>{Object.values(groupedBooks).reduce((total, books) => total + books.length, 0)} histórias</span>
             <span>Explore por categoria</span>
           </p>
-          <div className="readclub-library-list min-h-[8rem] flex-1 overflow-y-auto flex flex-col gap-2">
+          <div role="region" aria-label="Categorias da biblioteca" tabIndex={0} className="readclub-library-list grid min-h-[8rem] flex-1 auto-rows-min grid-cols-1 items-start gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {Object.keys(groupedBooks).length === 0 ? (
-              <div className="text-center py-10 text-white/20 italic text-xs">Vazio</div>
+              <div className="col-span-full py-10 text-center text-xs italic text-white/50">Nenhuma história encontrada com esses filtros.</div>
             ) : (
               Object.keys(groupedBooks).map((category) => {
                 const isExpanded = searchQuery.trim().length > 0 ? true : expandedCategories[category] === true;
@@ -913,7 +940,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
       )}
 
       {/* 2. Right Workspace (Reading Room Stage) */}
-      <div className="readclub-workspace min-h-0 flex-1 flex flex-col relative h-full overflow-hidden">
+      <div className={`readclub-workspace min-h-0 flex-1 flex-col relative h-full overflow-hidden ${activeBook ? 'flex' : 'hidden'}`}>
         {activeBook ? (
           <div className="min-h-0 flex-1 flex flex-col h-full relative overflow-hidden">
             {/* Floating Topbar inside reader (No solid background bar, floating pills like Lousa de Horarios) */}
@@ -1115,11 +1142,6 @@ const COMMON_DICTIONARY: Record<string, string> = {
 
             {/* Centered glass sheet: fixed-size box, text scrolls inside and fades out at the edges */}
             <div className="min-h-[7rem] flex-1 overflow-hidden px-4 sm:px-6 pt-3 pb-2 flex justify-center relative z-10">
-              <div className="pointer-events-none absolute inset-x-4 sm:inset-x-6 top-3 flex justify-center" aria-hidden="true">
-                <div className="h-1 w-full max-w-3xl overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-[width] duration-200" style={{ width: `${Math.round(readProgress * 100)}%` }} />
-                </div>
-              </div>
               <AnimatePresence>
                 {resumeNotice && (
                   <motion.div
@@ -1132,15 +1154,9 @@ const COMMON_DICTIONARY: Record<string, string> = {
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div className={`relative w-full max-w-3xl h-full max-h-full overflow-hidden rounded-3xl border transition-all ${currentThemeStyle.bg}`}>
               <div
-                ref={paperRef}
-                onScroll={handleReaderScroll}
-                className="h-full overflow-y-auto custom-scrollbar px-8 sm:px-14 pt-12 pb-12 relative flex flex-col leading-normal"
+                className={`relative flex h-full max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-3xl border transition-all ${currentThemeStyle.bg}`}
                 style={{
-                  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
-                  maskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
-                  fontSize: `${fontSize}px`,
                   fontFamily:
                     fontFamily === 'lora'
                       ? "'Lora', Georgia, serif"
@@ -1157,16 +1173,27 @@ const COMMON_DICTIONARY: Record<string, string> = {
                       : "'Poppins', sans-serif",
                 }}
               >
-                <div className="relative group/title flex flex-col items-center justify-center gap-2 mb-6 text-center cinematic-copy">
+                <div className="max-h-[35%] shrink-0 overflow-y-auto px-6 pb-2 pt-6 text-center sm:px-10">
                   <h1 className={`text-2xl sm:text-3xl font-extralight tracking-tight uppercase ${currentThemeStyle.titleColor} flex items-center justify-center flex-wrap gap-x-2 gap-y-1`}>
+                    <Coffee size={20} aria-hidden="true" className="shrink-0" />
                     {activeBook.title.split(/(\s+)/).map((word, wIdx) => {
                       const cleanWord = word.toLowerCase().replace(/[^a-zA-ZáéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]/g, '');
                       if (!cleanWord) return <React.Fragment key={wIdx}>{word}</React.Fragment>;
+                      const markKey = doubtMarkKey(activeBook.id, 'title', 0, 0, wIdx, cleanWord);
                       return (
                         <span
                           key={wIdx}
-                          onClick={(e) => handleWordClick(e, word)}
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => void handleWordClick(e, word, markKey)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              void handleWordClick(e, word, markKey);
+                            }
+                          }}
                           className="notranslate inline-block hover:bg-amber-400/20 hover:text-amber-300 rounded px-1 transition-all cursor-pointer"
+                          style={doubtMarkSet.has(markKey) ? doubtMarkStyle(markKey) : undefined}
                           translate="no"
                           title="Clique na palavra do título para tradução e pronúncia"
                         >
@@ -1176,7 +1203,16 @@ const COMMON_DICTIONARY: Record<string, string> = {
                     })}
                   </h1>
                 </div>
-
+              <div
+                ref={paperRef}
+                onScroll={handleReaderScroll}
+                className="relative flex min-h-0 flex-1 flex-col overflow-y-auto custom-scrollbar px-8 pb-12 pt-12 leading-normal sm:px-14"
+                style={{
+                  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
+                  maskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
+                  fontSize: `${fontSize}px`,
+                }}
+              >
                 {/* Optional Story Cover Image / Illustration Banner */}
                 {activeBook.coverUrl && (
                   <div className="mb-8 rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative max-h-80 group">
@@ -1214,14 +1250,24 @@ const COMMON_DICTIONARY: Record<string, string> = {
                                 const isLearned = learnedList.includes(cleanWord);
 
                                 if (!cleanWord) return <React.Fragment key={wIdx}>{word}</React.Fragment>;
+                                const markKey = doubtMarkKey(activeBook.id, 'text', pIdx, lIdx, wIdx, cleanWord);
 
                                 return (
                                   <span
                                     key={wIdx}
-                                    onClick={(e) => handleWordClick(e, word)}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => void handleWordClick(e, word, markKey)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        void handleWordClick(e, word, markKey);
+                                      }
+                                    }}
                                     className={`notranslate inline-block mx-[1px] px-[2px] rounded cursor-pointer transition-all duration-150 ${
                                       isLearned ? currentThemeStyle.learned : currentThemeStyle.wordHover
                                     }`}
+                                    style={doubtMarkSet.has(markKey) ? doubtMarkStyle(markKey) : undefined}
                                     translate="no"
                                     title="Clique na palavra: Ver tradução e pronúncia"
                                   >
@@ -1341,7 +1387,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
                       <div className="min-h-0 flex-1 overflow-y-auto px-0.5">
                         <div className="rounded-xl border border-white/15 bg-black/15 px-2.5 py-1">
                           <p className="text-center text-sm leading-snug text-white/95 sm:text-base">
-                            {renderTranslatableText(questionList[currentQIdx])}
+                            {renderTranslatableText(questionList[currentQIdx], 'question', currentQIdx)}
                           </p>
                         </div>
 
@@ -1357,7 +1403,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
                             </button>
                             {hintRevealed && (
                               <p className="mt-0.5 text-center text-xs italic leading-snug text-white/80 sm:text-sm">
-                                {renderTranslatableText(hintList[currentQIdx])}
+                                {renderTranslatableText(hintList[currentQIdx], 'hint', currentQIdx)}
                               </p>
                             )}
                           </div>
@@ -1411,6 +1457,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
                         onClick={() => {
                           clearTransTimer();
                           setSelectedTranslateWord('');
+                          setSelectedDoubtMark(null);
                           setTranslationText('');
                         }}
                         className="p-1 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors cursor-pointer"
@@ -1423,6 +1470,18 @@ const COMMON_DICTIONARY: Record<string, string> = {
                   <div className="text-sm font-semibold text-emerald-300 leading-snug">
                     {translationText}
                   </div>
+                  {selectedDoubtMark && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDoubtMark(selectedDoubtMark, false);
+                        setSelectedDoubtMark(null);
+                      }}
+                      className="self-start text-[11px] font-semibold text-white/75 underline hover:text-white"
+                    >
+                      Remover marcação
+                    </button>
+                  )}
 
                   {/* 5-Second Animated Dismiss Bar */}
                   <div className="w-full bg-white/10 h-0.5 rounded-full overflow-hidden mt-1">
@@ -1561,21 +1620,7 @@ const COMMON_DICTIONARY: Record<string, string> = {
               )}
             </AnimatePresence>
           </div>
-        ) : (
-          /* Landing presentation when no story selected */
-          <div className="readclub-welcome flex-1 flex flex-col items-center justify-center p-6 text-center select-none sm:p-8">
-            <div className="readclub-welcome__content">
-              <span className="readclub-welcome__icon" aria-hidden="true"><BookOpen size={22} strokeWidth={1.6} /></span>
-              <div className="readclub-welcome__brand"><BrazilianLogo size="xl" /></div>
-              <p className="readclub-eyebrow readclub-welcome__eyebrow">COFFEE &amp; READ · READING ROOM</p>
-              <h2>Uma boa história muda o ritmo do dia.</h2>
-              <p className="readclub-welcome__copy">
-                Escolha um título na biblioteca para começar a ler, ouvir e explorar novas palavras.
-              </p>
-              <div className="readclub-welcome__footer"><span>READ</span><i /><span>LISTEN</span><i /><span>GROW</span></div>
-            </div>
-          </div>
-        )}
+        ) : null}
       </div>
 
       {/* Editor Modal for Story/Music creation & updates */}

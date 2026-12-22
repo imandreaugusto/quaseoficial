@@ -9,7 +9,7 @@ interface NewUpdatesBadgeProps {
   currentUser?: UserProfile | null;
 }
 
-// Selo "NEW" sutil em vidro: mostra as novidades escritas pelo CEO nas 2 primeiras visitas do assinante.
+// Selo "NEW" mostra as novidades escritas pelo CEO em uma sessão do assinante.
 export const NewUpdatesBadge: React.FC<NewUpdatesBadgeProps> = ({ currentUser }) => {
   const [notice, setNotice] = useState<UpdatesNotice | null>(null);
   const [open, setOpen] = useState(false);
@@ -18,6 +18,8 @@ export const NewUpdatesBadge: React.FC<NewUpdatesBadgeProps> = ({ currentUser })
 
   useEffect(() => {
     let cancelled = false;
+    setNotice(null);
+    setOpen(false);
     void loadUpdatesNotice().then((loaded) => {
       if (!cancelled && shouldShowUpdatesNotice(userId, loaded)) setNotice(loaded);
     });
