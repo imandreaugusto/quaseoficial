@@ -8,6 +8,21 @@
   <title>Brazilian News — Brazilian in Action</title>
   <script>
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
+    function scrollPageToTop() {
+      const resetScroll = () => {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      };
+
+      resetScroll();
+      window.requestAnimationFrame(resetScroll);
+    }
+
+    window.addEventListener("pageshow", scrollPageToTop);
+    window.addEventListener("load", scrollPageToTop);
+    scrollPageToTop();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
