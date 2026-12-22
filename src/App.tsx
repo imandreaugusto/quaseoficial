@@ -1571,8 +1571,8 @@ export default function App() {
       >
         <BackgroundSlideshow
           settings={settings}
-          paused={bgPaused || currentApp === 'actionstreet' || currentApp === 'flashcards' || currentApp === 'dictionaryaction'}
-          hidden={currentApp === 'actionstreet' || currentApp === 'flashcards' || currentApp === 'dictionaryaction'}
+          paused={bgPaused || currentApp === 'actionstreet'}
+          hidden={currentApp === 'actionstreet'}
         />
 
         {/* Global Navigation Header with RBAC filtering (Floating islands when logged in) */}
