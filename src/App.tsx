@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useState, useEffect, useRef } from 'react';
 import { Sidebar } from './components/Sidebar';
+import { confirmDiscardBoardChanges } from './lib/boardExitGuard';
 const Home = lazy(() => import('./components/Home').then(({ Home }) => ({ default: Home })));
 const Dashboard = lazy(() => import('./components/Dashboard').then(({ Dashboard }) => ({ default: Dashboard })));
 const GoogleClassroom = lazy(() => import('./components/GoogleClassroom').then(({ GoogleClassroom }) => ({ default: GoogleClassroom })));
@@ -193,7 +194,14 @@ export default function App() {
   const [trialClockNow, setTrialClockNow] = useState(Date.now());
   const [cloudSaveStatus, setCloudSaveStatus] = useState<'saving' | 'saved' | 'error' | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-  const [currentApp, setCurrentApp] = useState<string>(getRequestedStartupApp);
+  const [currentApp, setCurrentAppState] = useState<string>(getRequestedStartupApp);
+  const requestAppNavigation = useCallback((app: string) => {
+    if (app === currentApp) return true;
+    if (!confirmDiscardBoardChanges()) return false;
+    setCurrentAppState(app);
+    return true;
+  }, [currentApp]);
+  const setCurrentApp = requestAppNavigation;
   const [radioHasBeenOpened, setRadioHasBeenOpened] = useState(currentApp === 'brazilianradio');
   const [actionCommsHasBeenOpened, setActionCommsHasBeenOpened] = useState(currentApp === 'actioncomms');
   const [spaceDraftSeed, setSpaceDraftSeed] = useState('');
@@ -1179,6 +1187,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (!confirmDiscardBoardChanges()) return;
     const client = getSupabaseClient();
     if (client) {
       try {
@@ -1512,6 +1521,7 @@ export default function App() {
   }, [currentApp, isAdmin, currentUser]);
 
   const handleToggleStudentPreview = () => {
+    if (!requestAppNavigation('home')) return;
     if (isStudentPreviewMode) {
       if (adminSettingsBeforePreviewRef.current) setSettings(adminSettingsBeforePreviewRef.current);
       adminSettingsBeforePreviewRef.current = null;
@@ -1520,7 +1530,6 @@ export default function App() {
       setSettings((current) => ({ ...current, ...DEFAULT_STUDENT_PREFERENCES }));
     }
     setIsStudentPreviewMode((previous) => !previous);
-    setCurrentApp('home');
   };
 
   if (isBooting) {
@@ -1695,12 +1704,12 @@ export default function App() {
               user={currentUser}
               currentApp={currentApp}
               onOpenFriends={(friendId) => {
+                if (!requestAppNavigation('brazilianfriends')) return;
                 const url = new URL(window.location.href);
                 url.searchParams.set('open', 'friends');
                 if (friendId) url.searchParams.set('friend', friendId);
                 else url.searchParams.delete('friend');
                 window.history.replaceState({}, '', url);
-                setCurrentApp('brazilianfriends');
               }}
               onOpenHome={() => setCurrentApp('home')}
             />
@@ -1933,7 +1942,10 @@ export default function App() {
                   )}
 
                   {currentApp === 'board' && (
-                    <BrazilianBoard accentColor={settings.accentColor} />
+                    <BrazilianBoard
+                      accentColor={settings.accentColor}
+                      onExit={() => setCurrentApp('home')}
+                    />
                   )}
 
                   {currentApp === 'quiz' && (
@@ -2118,9 +2130,9 @@ export default function App() {
         <StoryRecordingBar onFinished={() => setCurrentApp('stories')} />
         <BrazilianSpaceMomentInsight
           onOpenSpace={(draft) => {
+            if (!requestAppNavigation('brazilianspace')) return;
             setSpaceDraftSeed(draft);
             setSpaceFocusRequest((request) => request + 1);
-            setCurrentApp('brazilianspace');
           }}
         />
       </div>

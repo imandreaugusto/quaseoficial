@@ -75,6 +75,7 @@ import { ReadClub } from './ReadClub';
 import { BrazilianConversation } from './BrazilianConversation';
 import { BiaCompare } from './BiaCompare';
 import { BrazilianBoard } from './BrazilianBoard';
+import { confirmDiscardBoardChanges } from '../lib/boardExitGuard';
 import { BrazilianTradutor } from './BrazilianTradutor';
 import { BrazilianQuiz } from './BrazilianQuiz';
 import { YouTubeHub } from './YouTubeHub';
@@ -286,7 +287,11 @@ export const StreamStudio: React.FC<StreamStudioProps> = ({
   // --- SCENE & VIDEO CAPTURE STATE ---
   const [activeScene, setActiveScene] = useState<'starting' | 'live' | 'break' | 'reading' | 'ending' | 'custom'>('live');
   const [streamSource, setStreamSource] = useState<'scene' | 'screen' | 'webcam' | 'pip' | 'internal_app'>('scene');
-  const [internalAppModule, setInternalAppModule] = useState<'readclub' | 'conversation' | 'biacompare' | 'board' | 'tradutor' | 'quiz' | 'youtube'>('readclub');
+  const [internalAppModule, setInternalAppModuleState] = useState<'readclub' | 'conversation' | 'biacompare' | 'board' | 'tradutor' | 'quiz' | 'youtube'>('readclub');
+  const setInternalAppModule = (module: typeof internalAppModule) => {
+    if (internalAppModule === 'board' && module !== 'board' && !confirmDiscardBoardChanges()) return;
+    setInternalAppModuleState(module);
+  };
   const [isVertical916, setIsVertical916] = useState(false);
   const [isScreenCapturing, setIsScreenCapturing] = useState(false);
   const [isWebcamActive, setIsWebcamActive] = useState(false);
