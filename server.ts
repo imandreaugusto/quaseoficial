@@ -3295,7 +3295,8 @@ async function startServer() {
     }
   });
 
-  const isEligibleForBrazilianGames = (profile: Record<string, unknown> | null) => {
+  const isEligibleForBrazilianGames = (profile: Record<string, unknown> | null, email: string | undefined) => {
+    if (normalizeEmail(email) === CEO_EMAIL) return true;
     if (!profile) return false;
     if (profile.role === 'admin') return true;
     return profile.status === 'active' || profile.status === 'trial';
@@ -3345,7 +3346,7 @@ async function startServer() {
       }
 
       const profile = await getAuthenticatedProfileByAuthId(authUser.id);
-      if (!isEligibleForBrazilianGames(profile)) {
+      if (!isEligibleForBrazilianGames(profile, authUser.email)) {
         return res.status(403).json({ error: 'Perfil sem acesso ao ranking semanal.' });
       }
 
@@ -3388,7 +3389,7 @@ async function startServer() {
       }
 
       const profile = await getAuthenticatedProfileByAuthId(authUser.id);
-      if (!isEligibleForBrazilianGames(profile)) {
+      if (!isEligibleForBrazilianGames(profile, authUser.email)) {
         return res.status(403).json({ error: 'Perfil sem acesso ao ranking semanal.' });
       }
 
