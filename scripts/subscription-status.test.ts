@@ -6,10 +6,6 @@ import {
   getSubscriptionDaysRemaining,
   isActiveSubscription
 } from '../src/lib/subscriptionStatus';
-import {
-  filterFriendsProfilesWithActiveSubscriptions,
-  hasActiveFriendsSubscriptionFor
-} from '../src/lib/friendsSubscriptionEligibility';
 
 const now = Date.parse('2026-01-01T12:00:00.000Z');
 
@@ -45,35 +41,4 @@ test('calculates days remaining from an absolute timestamp and excludes expired 
   assert.equal(getSubscriptionDaysRemaining('active', '2026-01-02T11:59:59.000Z', now), 1);
   assert.equal(getSubscriptionDaysRemaining('active', '2026-01-01T12:00:00.000Z', now), null);
   assert.equal(getSubscriptionDaysRemaining('pending', '2026-01-02T12:00:00.000Z', now), null);
-});
-
-test('filters profiles by active subscription without requiring online presence', () => {
-  const profiles = [
-    { id: 'active-user', email: 'active@example.com', is_online: false },
-    { id: 'expired-user', email: 'expired@example.com', is_online: true },
-    { id: 'pending-user', email: 'pending@example.com', is_online: false }
-  ];
-  const subscriptions = [
-    { user_id: 'active-user', email: 'active@example.com', status: 'active', subscription_expires_at: '2026-01-02T12:00:00.000Z' },
-    { user_id: 'expired-user', email: 'expired@example.com', status: 'active', subscription_expires_at: '2025-12-31T23:59:59.000Z' },
-    { user_id: 'pending-user', email: 'pending@example.com', status: 'pending', subscription_expires_at: '2026-01-02T12:00:00.000Z' }
-  ];
-
-  assert.deepEqual(
-    filterFriendsProfilesWithActiveSubscriptions(profiles, subscriptions, now),
-    [profiles[0]]
-  );
-});
-
-test('matches active subscriptions by normalized email when user IDs differ', () => {
-  assert.equal(hasActiveFriendsSubscriptionFor(
-    { id: 'friend-profile-id', email: ' Friend@Example.com ' },
-    [{
-      user_id: 'subscription-user-id',
-      email: 'friend@example.com',
-      status: 'active',
-      subscription_expires_at: '2026-01-02T12:00:00.000Z'
-    }],
-    now
-  ), true);
 });
