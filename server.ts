@@ -23,6 +23,11 @@ import {
   verifyAbacatePaySignature,
   verifyWebhookSecret
 } from './src/lib/paymentSecurity';
+import {
+  filterFriendsProfilesWithActiveSubscriptions,
+  hasActiveFriendsSubscriptionFor,
+  type FriendsSubscriptionEligibilityRecord
+} from './src/lib/friendsSubscriptionEligibility';
 import { getAdminSubscriptionStatus } from './src/lib/subscriptionStatus';
 import { CEO_EMAIL, isValidEmailFormat } from './src/utils/security';
 import { selectDailyAnkiReminderMessage } from './src/lib/dailyAnkiReminderMessages';
@@ -2711,11 +2716,76 @@ async function startServer() {
     }
   });
 
+  const getFriendsSubscriptionRows = async (userIds: string[], emails: string[]) => {
+    const requests: string[] = [];
+    for (let offset = 0; offset < userIds.length; offset += 100) {
+      const query = new URLSearchParams({
+        select: 'user_id,email,status,subscription_expires_at',
+        user_id: `in.(${userIds.slice(offset, offset + 100).join(',')})`
+      });
+      requests.push(`bia_subscription_profiles?${query.toString()}`);
+    }
+    for (let offset = 0; offset < emails.length; offset += 100) {
+      const query = new URLSearchParams({
+        select: 'user_id,email,status,subscription_expires_at',
+        email: `in.(${emails.slice(offset, offset + 100).map((email) => `"${email}"`).join(',')})`
+      });
+      requests.push(`bia_subscription_profiles?${query.toString()}`);
+    }
+
+    const responses = await Promise.all(requests.map((resource) => supabaseServiceRequest(resource)));
+    const subscriptions: FriendsSubscriptionEligibilityRecord[] = [];
+    for (const response of responses) {
+      if (!response.ok) {
+        console.error('Brazilian Friends subscription read failed:', response.status, await response.text());
+        throw new Error('Could not verify Brazilian Friends subscriptions.');
+      }
+      subscriptions.push(...await response.json() as FriendsSubscriptionEligibilityRecord[]);
+    }
+    return subscriptions;
+  };
+
+  const isActiveFriendsUser = async (userId: string, email?: string | null) => {
+    let profileEmail = normalizeEmail(email);
+    if (!profileEmail) {
+      const profileQuery = new URLSearchParams({
+        select: 'email',
+        id: `eq.${userId}`,
+        limit: '1'
+      });
+      const profileResponse = await supabaseServiceRequest(
+        `brazilian_friends_users?${profileQuery.toString()}`
+      );
+      if (!profileResponse.ok) {
+        console.error('Brazilian Friends subscription profile lookup failed:', profileResponse.status, await profileResponse.text());
+        throw new Error('Could not load Brazilian Friends profile.');
+      }
+      const profiles = await profileResponse.json() as { email?: unknown }[];
+      profileEmail = normalizeEmail(profiles[0]?.email);
+    }
+
+    const normalizedEmail = isValidEmailFormat(profileEmail) ? profileEmail : '';
+    const subscriptions = await getFriendsSubscriptionRows(
+      [userId],
+      normalizedEmail ? [normalizedEmail] : []
+    );
+    return hasActiveFriendsSubscriptionFor(
+      { id: userId, email: normalizedEmail },
+      subscriptions
+    );
+  };
+
   app.get('/api/friends/profiles', async (req, res) => {
     try {
       const authUser = await getSupabaseUserFromRequest(req);
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para usar o chat.' });
+      }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
       }
       if (isRateLimited(`friends-profiles:${authUser.id}`, 60, 60_000)) {
         return res.status(429).json({ error: 'Muitas consultas de perfis. Aguarde um momento.' });
@@ -2728,7 +2798,17 @@ async function startServer() {
         console.error('Brazilian Friends profile read failed:', profilesResponse.status, await profilesResponse.text());
         return res.status(502).json({ error: 'Não foi possível carregar os perfis do chat.' });
       }
-      return res.json({ profiles: await profilesResponse.json() });
+      const profiles = await profilesResponse.json() as Record<string, unknown>[];
+      const userIds = [...new Set(profiles
+        .map((profile) => typeof profile.id === 'string' ? profile.id : '')
+        .filter(Boolean))];
+      const emails = [...new Set(profiles
+        .map((profile) => normalizeEmail(profile.email))
+        .filter(isValidEmailFormat))];
+      const subscriptions = await getFriendsSubscriptionRows(userIds, emails);
+      return res.json({
+        profiles: filterFriendsProfilesWithActiveSubscriptions(profiles, subscriptions)
+      });
     } catch (error: any) {
       console.error('Brazilian Friends profiles endpoint failed:', error.message);
       return res.status(500).json({ error: 'Falha ao carregar os perfis do chat.' });
@@ -2918,6 +2998,12 @@ async function startServer() {
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para ver convites.' });
       }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
+      }
       if (isRateLimited(`friends-call-invitations:${authUser.id}`, 30, 60_000)) {
         return res.status(429).json({ error: 'Muitos pedidos de convites. Aguarde um momento.' });
       }
@@ -2948,6 +3034,12 @@ async function startServer() {
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para convidar colegas.' });
       }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
+      }
       if (isRateLimited(`friends-call-invite-send:${authUser.id}`, 10, 60_000)) {
         return res.status(429).json({ error: 'Muitos convites enviados. Aguarde um momento.' });
       }
@@ -2963,6 +3055,12 @@ async function startServer() {
       const inviteeIds = [...new Set(requestedInvitees as string[])];
       if (inviteeIds.includes(authUser.id)) {
         return res.status(400).json({ error: 'Você não pode convidar sua própria conta.' });
+      }
+      const activeInvitees = await Promise.all(inviteeIds.map((inviteeId) =>
+        isActiveFriendsUser(inviteeId)
+      ));
+      if (activeInvitees.some((isActive) => !isActive)) {
+        return res.status(400).json({ error: 'Só é possível convidar pessoas com assinatura ativa neste mês.' });
       }
 
       const profilesQuery = new URLSearchParams({
@@ -3049,6 +3147,12 @@ async function startServer() {
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para aceitar o convite.' });
       }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
+      }
       if (!isFriendUserId(req.params.id)) return res.status(400).json({ error: 'Convite inválido.' });
 
       const query = new URLSearchParams({
@@ -3112,6 +3216,12 @@ async function startServer() {
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para usar o chat.' });
       }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
+      }
       if (isRateLimited(`friends-messages-read:${authUser.id}`, 90, 60_000)) {
         return res.status(429).json({ error: 'Muitas consultas de mensagens. Aguarde um momento.' });
       }
@@ -3121,6 +3231,9 @@ async function startServer() {
       const sinceTimestamp = since ? Date.parse(since) : NaN;
       if (since && !Number.isFinite(sinceTimestamp)) {
         return res.status(400).json({ error: 'Cursor da conversa inválido.' });
+      }
+      if (isFriendUserId(recipientId) && !await isActiveFriendsUser(recipientId)) {
+        return res.status(403).json({ error: 'Esta pessoa não tem uma assinatura ativa neste mês.' });
       }
 
       const query = new URLSearchParams({
@@ -3156,6 +3269,12 @@ async function startServer() {
       const authUser = await getSupabaseUserFromRequest(req);
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para usar o chat.' });
+      }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
       }
       if (isRateLimited(`friends-private-notifications:${authUser.id}`, 30, 60_000)) {
         return res.status(429).json({ error: 'Muitas consultas de mensagens privadas. Aguarde um momento.' });
@@ -3194,6 +3313,12 @@ async function startServer() {
       if (!authUser?.id || !authUser.email_confirmed_at) {
         return res.status(401).json({ error: 'Conecte sua conta Google para usar o chat.' });
       }
+      if (
+        normalizeEmail(authUser.email) !== normalizeEmail(CEO_EMAIL) &&
+        !await isActiveFriendsUser(authUser.id, authUser.email)
+      ) {
+        return res.status(403).json({ error: 'É necessária uma assinatura ativa neste mês para acessar o Action Comms.' });
+      }
       if (isRateLimited(`friends-messages-send:${authUser.id}`, 20, 60_000)) {
         return res.status(429).json({ error: 'Muitas mensagens enviadas. Aguarde um momento.' });
       }
@@ -3204,6 +3329,9 @@ async function startServer() {
         : req.body.receiver_id;
       if (!body || body.length > 2000 || (receiverId !== null && (!isFriendUserId(receiverId) || receiverId === authUser.id))) {
         return res.status(400).json({ error: 'Mensagem inválida.' });
+      }
+      if (receiverId && !await isActiveFriendsUser(receiverId)) {
+        return res.status(400).json({ error: 'Só é possível enviar mensagens para pessoas com assinatura ativa neste mês.' });
       }
 
       const messageResponse = await supabaseServiceRequest('brazilian_friends_messages', {
